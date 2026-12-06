@@ -2,13 +2,13 @@
 
 ## Status summary
 
-- **Current phase:** Milestone 2 complete
-- **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure
-- **Next milestone:** 3. Ollama integration
-- **Application functionality:** Health-only infrastructure placeholders; agent behavior not started
+- **Current phase:** Milestone 3 complete
+- **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure; 3. Ollama integration
+- **Next milestone:** 4. Basic Python agent
+- **Application functionality:** Health placeholders plus bounded local-LLM client, model initialization, and explicit real-inference smoke tooling; agent orchestration not started
 - **Last updated:** 2026-12-06
 
-Docker Compose now builds and runs the four required services with segmented private networking, isolated state, health checks, and hardened Python containers. The placeholders expose only internal health endpoints. No agent orchestration, inference request, receiver event ingestion, security control, document processing, scenario, or frontend behavior has been implemented.
+Docker Compose builds and runs the four required services with segmented private networking, isolated state, health checks, and hardened Python containers. A setup-only one-shot service reproducibly installs the configured model into the existing named volume. Both shared-image agent containers can make bounded real inference requests to the same Ollama model. No agent orchestration, receiver event ingestion, security control, document processing, scenario, or frontend behavior has been implemented.
 
 ## Completed work
 
@@ -47,13 +47,24 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 - Pinned Ollama to `0.40.21`, disabled cloud features/history during normal operation, and added a setup-only model bootstrap network override.
 - Added six unit tests for reviewed profiles, unknown settings, fault-injection rejection, and receiver configuration boundaries.
 
+### Milestone 3: Ollama integration — complete
+
+- Selected `qwen2.5:0.5b` as the initial configurable model: a small instruction model suitable for CPU-first Docker Desktop development.
+- Added an idempotent `model-init` service that checks model availability and asks Ollama to download only when necessary.
+- Preserved model artifacts in the `ollama-models` named volume and verified availability after container teardown and recreation.
+- Kept model acquisition isolated to the setup override: only Ollama receives temporary egress, while the initializer communicates over a separate internal network.
+- Added a standard-library Ollama client with validated service URLs and model names, availability checks, bounded prompts and outputs, request/response size limits, configurable timeouts, non-streaming generation, and typed error handling.
+- Configured Ollama for one loaded model, one parallel request, and a 4096-token context to limit initial CPU/memory pressure.
+- Added an explicit real-model smoke command and verified independent inference from both agent containers.
+- Added nine unit tests for client validation, availability, generation bounds, malformed responses, HTTP failures, timeouts, and model pulls.
+
 ## Milestone tracker
 
 | Milestone | Status | Verification |
 | --- | --- | --- |
 | 1. Repository initialization | Complete | Passed repository, metadata, import, ignore-rule, and secret-template checks |
 | 2. Docker Compose infrastructure | Complete | Compose lifecycle, health, network, mount, volume, policy, pytest, and Ruff checks passed |
-| 3. Ollama integration | Pending | Not run |
+| 3. Ollama integration | Complete | Model initialization, persistence, both-agent inference, pytest, Ruff, Compose, and isolation checks passed |
 | 4. Basic Python agent | Pending | Not run |
 | 5. HTML document processing | Pending | Not run |
 | 6. Cryptographic fixtures and synthetic event recording | Pending | Not run |
@@ -69,7 +80,7 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | Decision | Rationale | Status |
 | --- | --- | --- |
 | Use one application image/codebase for both agents | Makes policy differences observable and avoids implementation drift | Accepted |
-| Share one Ollama service and exact model | Keeps the model variable constant across environments | Proposed |
+| Share one Ollama service and exact model | Keeps the model variable constant across environments | Accepted |
 | Keep agent runtime state and logs separate | Prevents cross-environment contamination and supports comparison | Accepted |
 | Attach immutable provenance to content transformations | Decryption or parsing must not erase the original trust classification | Proposed |
 | Keep authorization outside the LLM and validator | Provides a genuinely independent defense when validation fails | Proposed |
@@ -77,7 +88,7 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | Permit only one exact simulated event in the vulnerable profile | Demonstrates impact without creating an extraction or transmission facility | Proposed |
 | Keep receiver internal and non-forwarding | Preserves lab containment and prevents it becoming a general-purpose endpoint | Proposed |
 | Serve the UI from the shared app initially | Minimizes services and dependencies; a frontend remains optional if later justified | Proposed |
-| Defer framework, model, exact ports, and pinned versions | These require milestone-specific evaluation and target hardware information | Open |
+| Defer framework and future UI ports | These belong to the basic-agent and interface milestones | Open |
 | Target Python 3.13.1 | Uses one explicit version for local tooling and the future application image | Accepted |
 | Use a `src/` package layout | Prevents accidental imports from the repository root and keeps service packages explicit | Accepted |
 | Keep runtime dependencies empty in milestone 1 | Avoids choosing application frameworks or integrations before their milestones | Accepted |
@@ -89,13 +100,19 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | Use health-only standard-library placeholders | Verifies startup and configuration without selecting an application framework early | Accepted |
 | Use a setup-only egress override | Permits controlled model acquisition while normal demonstrations remain on internal networks | Accepted |
 | Pin Ollama to 0.40.21 | Avoids a floating image while retaining multi-architecture support for the development machine | Accepted |
+| Use `qwen2.5:0.5b` as the initial model | Its approximately 398 MB quantized artifact is practical for CPU-first Docker Desktop use while exercising real inference | Accepted |
+| Keep model name and timeouts configurable | Supports different development hardware without changing code or weakening validation | Accepted |
+| Use a one-shot initializer instead of shelling into Ollama | Makes availability checks, pulls, error reporting, and repeated setup reproducible | Accepted |
+| Implement the client with the Python standard library | Avoids adding a runtime dependency for the small HTTP surface needed in this milestone | Accepted |
+| Limit Ollama to one loaded model and one parallel request | Bounds memory and CPU contention on the initial approximately 8 GB Docker Desktop target | Accepted |
 
 ## Known issues and open questions
 
 - Flask versus FastAPI will be selected in milestone 4 based on the smallest adequate implementation.
-- The Ollama model and resource limits will be selected in milestone 3 after confirming target hardware constraints.
-- No GPU pass-through is configured; milestone 2 was verified with Ollama's CPU backend.
-- The Ollama image has a large one-time download. Model weights will add further disk usage in milestone 3.
+- No GPU pass-through is configured; milestone 3 was verified with Ollama's Linux CPU backend under Docker Desktop on macOS.
+- The small 0.5B model is appropriate for infrastructure and educational demonstrations but has materially lower reasoning and writing quality than larger models.
+- Cold model loads add latency, and CPU generation performance varies with Docker Desktop resource allocation and host load.
+- The Ollama image has a large one-time download, and the selected model adds approximately 398 MB to the named volume.
 - Health-only container ports are assigned, but future localhost UI/API ports remain undecided.
 - Model download requires a controlled initial network operation; the normal lab should run locally afterward.
 - Local LLM summaries may vary. Security outcomes must therefore depend on structured deterministic policy inputs rather than exact generated wording.
@@ -159,4 +176,25 @@ Verification completed on 2026-12-06 with Docker Engine 29.8.2 and Docker Compos
 - `docker volume inspect ...` after teardown — passed; all seven named volumes remained, including `ollama-models`.
 
 No model was selected or downloaded, and the setup-only egress override was not activated beyond static configuration validation. Docker Desktop must be running to execute the Compose lifecycle; native Python and native Ollama are not required.
+
+### Milestone 3
+
+Verification completed on 2026-12-06 with Docker Engine 29.8.2, Docker Compose 5.6.0, 12 CPUs visible to Docker Desktop, and approximately 8.3 GB assigned memory:
+
+- `docker compose config` — passed with both agents configured for the same `qwen2.5:0.5b` tag and internal Ollama URL.
+- `docker compose -f compose.yaml -f compose.model-init.yaml config --quiet` — passed for the setup-only initializer and network override.
+- `docker compose build` — passed; both agent services use the same `cci-security-lab-agent:0.3.0` image.
+- `docker compose -f compose.yaml -f compose.model-init.yaml up --build --abort-on-container-exit --exit-code-from model-init model-init` — passed; first run downloaded 397,821,319 bytes and reported digest `a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67`.
+- Repeating the initializer after teardown — passed; it reported `already_available` with the same digest and size, demonstrating named-volume persistence and idempotence.
+- `docker compose up -d --wait` and `docker compose ps` — passed; all four normal services were healthy with no published host ports.
+- `docker compose exec -T vulnerable-agent python -m cci_lab.llm.smoke_test` — passed with a non-empty real response in 0.946 seconds wall time; Ollama reported 0.941 seconds total and a 0.539-second cold load.
+- `docker compose exec -T secure-agent python -m cci_lab.llm.smoke_test` — passed with a non-empty real response in 0.310 seconds wall time; Ollama reported 0.305 seconds total with the model already loaded.
+- A post-recreation secure-agent smoke test — passed in 0.811 seconds wall time and confirmed the same model digest without setup-network use.
+- Both smoke tests generated 19 tokens from the same 42-token fixed benign prompt. The observed response was: `Local model inference is working, and the model is performing well according to the provided specifications.`
+- `docker stats --no-stream ...` after inference — Ollama used approximately 657 MiB; each agent used approximately 19 MiB. These observations are not resource guarantees.
+- `PYTHONDONTWRITEBYTECODE=1 .../pytest` — passed all 15 tests.
+- `ruff check src tests` and `ruff format --check src tests` — passed.
+- `docker compose down` — passed; all containers and normal networks were removed while `cci-security-lab_ollama-models` remained.
+
+The smoke commands call Ollama's HTTP API from inside each agent container; no native Ollama installation is involved. The smoke path is deliberately separate from the future orchestrator and performs no document processing or security scenario behavior.
 

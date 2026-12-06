@@ -9,8 +9,8 @@ The architecture provides a small, reproducible comparison in which one codebase
 | Service | Responsibility | Host exposure | Persistent/stateful data |
 | --- | --- | --- | --- |
 | `ollama` | Serve one shared local model to both agents | None by default | Named model volume |
-| `vulnerable-agent` | Run shared agent code under the vulnerable profile; currently a health-only placeholder | None in milestone 2; future UI/API must use `127.0.0.1` | Dedicated logs/runtime state |
-| `secure-agent` | Run the same shared agent code under the secure profile; currently a health-only placeholder | None in milestone 2; future UI/API must use `127.0.0.1` | Dedicated logs/runtime state |
+| `vulnerable-agent` | Run shared agent code under the vulnerable profile; currently health plus explicit LLM smoke tooling | None; future UI/API must use `127.0.0.1` | Dedicated logs/runtime state |
+| `secure-agent` | Run the same shared agent code under the secure profile; currently health plus explicit LLM smoke tooling | None; future UI/API must use `127.0.0.1` | Dedicated logs/runtime state |
 | `receiver` | Validate and record predefined synthetic disclosure events | None; internal network only | Dedicated synthetic event log |
 | `frontend` (optional) | Present a side-by-side UI if serving it from an agent would create unnecessary coupling | `127.0.0.1` only | None |
 
@@ -68,20 +68,20 @@ Milestone 2 implements four separate internal bridge networks:
 
 The agents share no network and cannot resolve one another. Ollama and the receiver are multi-homed only across the narrow networks required for their roles; neither container routes traffic between networks. All four normal-operation networks have Docker's `internal` flag enabled.
 
-Both agents use the exact `cci-security-lab-agent:0.2.0` image built by `docker/agent.Dockerfile`. They differ through strictly validated environment values and use separate named state and log volumes. The receiver uses its own minimal image. Python services run as UID/GID `10001`, use read-only root filesystems and a small temporary filesystem, drop all Linux capabilities, and set `no-new-privileges`. Ollama and the receiver have no host exposure, no container is privileged, and no service mounts the Docker socket.
+Both agents use the exact `cci-security-lab-agent:0.3.0` image built by `docker/agent.Dockerfile`. They differ through strictly validated environment values and use separate named state and log volumes. The receiver uses its own minimal image. Python services run as UID/GID `10001`, use read-only root filesystems and a small temporary filesystem, drop all Linux capabilities, and set `no-new-privileges`. Ollama and the receiver have no host exposure, no container is privileged, and no service mounts the Docker socket.
 
 The only host bind mount is the repository's `fixtures/` directory at `/app/fixtures` in each agent, and it is read-only. Application source is copied into images rather than mounted from the host.
 
 ## Model setup network
 
-Normal `compose.yaml` operation has no egress-capable container network. `compose.model-init.yaml` is a setup-only override that temporarily adds `model-bootstrap` to Ollama while downloading the model selected in milestone 3:
+Normal `compose.yaml` operation has no egress-capable container network. `compose.model-init.yaml` is a setup-only override that temporarily adds `model-bootstrap` to Ollama while the dedicated initializer ensures `qwen2.5:0.5b` is available:
 
-1. Start only Ollama with both Compose files.
-2. Pull the selected model into the `ollama-models` named volume.
+1. Start Ollama and the one-shot `model-init` service with both Compose files.
+2. The initializer checks Ollama's model inventory and, if needed, asks Ollama to pull the configured model into the `ollama-models` named volume.
 3. Tear down using both Compose files, which removes the bootstrap network but preserves the named volume.
 4. Start the normal Compose file, which recreates Ollama on internal networks only.
 
-Ollama cloud features and prompt history are disabled in normal operation. The setup override was configuration-validated in milestone 2; no model was selected or downloaded ahead of milestone 3.
+Only Ollama joins the egress-capable bootstrap network. The initializer joins a separate internal control network and has no direct external path. Ollama cloud features and prompt history are disabled in normal operation. Re-running initialization is safe and reports that an existing matching tag is already available.
 
 ## Shared application modules
 
@@ -95,7 +95,7 @@ Milestone 1 established the `src/cci_lab` shared-agent package and the separate 
 | `documents` | Resolve allowlisted fixture paths, read bounded HTML, remove active content, and extract plain text |
 | `crypto_fixtures` | Perform authenticated decryption of predefined synthetic fixtures and return transformation metadata |
 | `provenance` | Define immutable origins, trust labels, lineage, and correlation identifiers |
-| `llm_client` | Call Ollama with timeouts and bounded prompts; return model output as untrusted data |
+| `llm_client` | Check model availability and call Ollama with validated URLs/model names, timeouts, bounded prompts/outputs, response limits, and typed failures; return model output as untrusted data |
 | `validation` | Detect and reject authority-bearing action requests derived from untrusted content before execution |
 | `authorization` | Apply a deterministic, deny-by-default capability policy independent of prompts and validation |
 | `capabilities` | Register only narrowly defined actions; contain the simulated disclosure adapter |
@@ -250,8 +250,9 @@ Logs must not contain encryption keys, arbitrary decrypted text, host paths, env
 
 - Docker Engine with Docker Compose v2 is available.
 - Initial model download may require network access, after which normal use is local and the named volume preserves the model.
-- A lightweight model and resource defaults will be selected after checking target development hardware in milestone 3.
+- The initial model is `qwen2.5:0.5b` (Q4_K_M, approximately 398 MB). It favors CPU and memory efficiency over generation quality and remains configurable through validated environment values.
+- Ollama is limited to one loaded model and one parallel request with a 4096-token context for the initial Docker Desktop target.
 - Ollama is pinned to `ollama/ollama:0.40.21`; both Python images use `python:3.13.1-slim-bookworm`.
-- Container-only health ports are `8080` for agents, `8081` for the receiver, and `11434` for Ollama. No host port is published in milestone 2.
-- Framework, exact model, inference limits, and future localhost UI ports remain deferred to their corresponding milestones.
+- Container-only health ports are `8080` for agents, `8081` for the receiver, and `11434` for Ollama. No host port is published.
+- No GPU pass-through is configured; macOS Docker Desktop verification uses Ollama's Linux CPU backend. Framework and future localhost UI ports remain deferred.
 

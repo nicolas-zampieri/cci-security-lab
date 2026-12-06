@@ -19,6 +19,8 @@ def agent_environment(service_name: str, profile: str) -> dict[str, str]:
         "CCI_STATE_DIR": "/app/runtime/state",
         "CCI_LOG_DIR": "/app/runtime/logs",
         "CCI_OLLAMA_BASE_URL": "http://ollama:11434",
+        "CCI_OLLAMA_MODEL": "qwen2.5:0.5b",
+        "CCI_OLLAMA_TIMEOUT_SECONDS": "120",
         "CCI_EVENT_RECEIVER_URL": "http://receiver:8081",
         "CCI_LAB_FAULT_INJECTION": "false",
     }

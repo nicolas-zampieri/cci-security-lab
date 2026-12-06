@@ -38,7 +38,7 @@
 
 ## 3. Ollama integration
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 4–6 hours, excluding model download
 - **Dependencies:** Milestone 2
 - **Objectives:** Select and pin a lightweight Llama or Qwen model, automate or document model acquisition inside Compose, implement a bounded Ollama client, and provide health/readiness behavior.

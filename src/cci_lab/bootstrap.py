@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from cci_lab.llm.client import OllamaConfigurationError, OllamaSettings
 from lab_bootstrap.server import (
     INTERNAL_LISTEN_HOST,
     ConfigurationError,
@@ -26,6 +27,8 @@ ALLOWED_SETTINGS = frozenset(
         "CCI_STATE_DIR",
         "CCI_LOG_DIR",
         "CCI_OLLAMA_BASE_URL",
+        "CCI_OLLAMA_MODEL",
+        "CCI_OLLAMA_TIMEOUT_SECONDS",
         "CCI_EVENT_RECEIVER_URL",
         "CCI_LAB_FAULT_INJECTION",
     }
@@ -43,7 +46,7 @@ class AgentBootstrapConfig:
 
     service: PlaceholderService
     fixture_root: Path
-    ollama_base_url: str
+    ollama: OllamaSettings
     receiver_url: str
 
     @classmethod
@@ -62,7 +65,10 @@ class AgentBootstrapConfig:
         fixture_root = Path(require_exact(environment, "CCI_FIXTURE_ROOT", "/app/fixtures"))
         state_dir = Path(require_exact(environment, "CCI_STATE_DIR", "/app/runtime/state"))
         log_dir = Path(require_exact(environment, "CCI_LOG_DIR", "/app/runtime/logs"))
-        ollama_base_url = require_exact(environment, "CCI_OLLAMA_BASE_URL", "http://ollama:11434")
+        try:
+            ollama = OllamaSettings.from_environment(environment)
+        except OllamaConfigurationError as exc:
+            raise ConfigurationError(str(exc)) from exc
         receiver_url = require_exact(environment, "CCI_EVENT_RECEIVER_URL", "http://receiver:8081")
         require_exact(environment, "CCI_LAB_FAULT_INJECTION", "false")
 
@@ -77,7 +83,7 @@ class AgentBootstrapConfig:
                 log_dir=log_dir,
             ),
             fixture_root=fixture_root,
-            ollama_base_url=ollama_base_url,
+            ollama=ollama,
             receiver_url=receiver_url,
         )
 
