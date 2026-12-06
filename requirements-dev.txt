@@ -1,0 +1,4 @@
+# Repository tooling required by the documented development workflow.
+pytest==8.3.4
+ruff==0.8.4
+

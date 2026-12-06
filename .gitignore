@@ -1,0 +1,81 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets/
+
+# Python environments and bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.python-version.local
+
+# Python build and package artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# Test, coverage, lint, and type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+
+# Model weights and Ollama runtime data
+models/
+ollama-data/
+*.gguf
+*.ggml
+*.safetensors
+*.onnx
+*.pt
+*.pth
+
+# Generated runtime state and logs
+logs/
+runtime/
+data/events/
+*.log
+*.log.*
+*.jsonl
+*.sqlite
+*.sqlite3
+
+# Frontend dependencies and generated assets
+node_modules/
+frontend/dist/
+frontend/build/
+
+# Local Docker overrides
+compose.override.yaml
+compose.override.yml
+docker-compose.override.yaml
+docker-compose.override.yml
+
+# Temporary and editor files
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
