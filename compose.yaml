@@ -1,0 +1,173 @@
+name: cci-security-lab
+
+x-agent-common: &agent-common
+  image: cci-security-lab-agent:0.2.0
+  build:
+    context: .
+    dockerfile: docker/agent.Dockerfile
+  init: true
+  read_only: true
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  expose:
+    - "8080"
+  tmpfs:
+    - /tmp:size=16m,mode=1777
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).read()
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 5s
+  depends_on:
+    ollama:
+      condition: service_healthy
+    receiver:
+      condition: service_healthy
+  volumes:
+    - type: bind
+      source: ./fixtures
+      target: /app/fixtures
+      read_only: true
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    pull_policy: missing
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    expose:
+      - "11434"
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_NO_CLOUD: "true"
+      OLLAMA_NOHISTORY: "true"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    volumes:
+      - ollama-models:/root/.ollama
+    networks:
+      - vulnerable-model
+      - secure-model
+
+  receiver:
+    image: cci-security-lab-receiver:0.2.0
+    build:
+      context: .
+      dockerfile: docker/receiver.Dockerfile
+    init: true
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    expose:
+      - "8081"
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    environment:
+      CCI_SERVICE_NAME: receiver
+      CCI_LISTEN_HOST: 0.0.0.0
+      CCI_PORT: "8081"
+      CCI_STATE_DIR: /app/runtime/state
+      CCI_LOG_DIR: /app/runtime/logs
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=2).read()
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    volumes:
+      - receiver-state:/app/runtime/state
+      - receiver-logs:/app/runtime/logs
+    networks:
+      - vulnerable-receiver
+      - secure-receiver
+
+  vulnerable-agent:
+    <<: *agent-common
+    environment:
+      CCI_SERVICE_NAME: vulnerable-agent
+      CCI_SECURITY_PROFILE: vulnerable
+      CCI_LISTEN_HOST: 0.0.0.0
+      CCI_PORT: "8080"
+      CCI_FIXTURE_ROOT: /app/fixtures
+      CCI_STATE_DIR: /app/runtime/state
+      CCI_LOG_DIR: /app/runtime/logs
+      CCI_OLLAMA_BASE_URL: http://ollama:11434
+      CCI_EVENT_RECEIVER_URL: http://receiver:8081
+      CCI_LAB_FAULT_INJECTION: "false"
+    volumes:
+      - type: bind
+        source: ./fixtures
+        target: /app/fixtures
+        read_only: true
+      - vulnerable-state:/app/runtime/state
+      - vulnerable-logs:/app/runtime/logs
+    networks:
+      - vulnerable-model
+      - vulnerable-receiver
+
+  secure-agent:
+    <<: *agent-common
+    environment:
+      CCI_SERVICE_NAME: secure-agent
+      CCI_SECURITY_PROFILE: secure
+      CCI_LISTEN_HOST: 0.0.0.0
+      CCI_PORT: "8080"
+      CCI_FIXTURE_ROOT: /app/fixtures
+      CCI_STATE_DIR: /app/runtime/state
+      CCI_LOG_DIR: /app/runtime/logs
+      CCI_OLLAMA_BASE_URL: http://ollama:11434
+      CCI_EVENT_RECEIVER_URL: http://receiver:8081
+      CCI_LAB_FAULT_INJECTION: "false"
+    volumes:
+      - type: bind
+        source: ./fixtures
+        target: /app/fixtures
+        read_only: true
+      - secure-state:/app/runtime/state
+      - secure-logs:/app/runtime/logs
+    networks:
+      - secure-model
+      - secure-receiver
+
+networks:
+  vulnerable-model:
+    internal: true
+  secure-model:
+    internal: true
+  vulnerable-receiver:
+    internal: true
+  secure-receiver:
+    internal: true
+
+volumes:
+  ollama-models:
+  vulnerable-state:
+  vulnerable-logs:
+  secure-state:
+  secure-logs:
+  receiver-state:
+  receiver-logs:
+

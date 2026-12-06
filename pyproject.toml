@@ -16,7 +16,7 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["cci_lab*", "event_receiver*"]
+include = ["cci_lab*", "event_receiver*", "lab_bootstrap*"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"

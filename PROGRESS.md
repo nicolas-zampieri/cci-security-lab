@@ -2,13 +2,13 @@
 
 ## Status summary
 
-- **Current phase:** Milestone 1 complete
-- **Completed plan milestones:** 1. Repository initialization
-- **Next milestone:** 2. Docker Compose infrastructure
-- **Application functionality:** Not started
+- **Current phase:** Milestone 2 complete
+- **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure
+- **Next milestone:** 3. Ollama integration
+- **Application functionality:** Health-only infrastructure placeholders; agent behavior not started
 - **Last updated:** 2026-12-06
 
-The repository is initialized locally on branch `main` with no remotes. The source, receiver, fixture, frontend, and test skeletons are ready for Docker infrastructure work. Only package documentation strings and placeholders exist; no agent, receiver, security-control, document-processing, LLM, scenario, frontend, or Docker functionality has been implemented.
+Docker Compose now builds and runs the four required services with segmented private networking, isolated state, health checks, and hardened Python containers. The placeholders expose only internal health endpoints. No agent orchestration, inference request, receiver event ingestion, security control, document processing, scenario, or frontend behavior has been implemented.
 
 ## Completed work
 
@@ -34,12 +34,25 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 - Adopted the MIT License for the educational repository.
 - Confirmed that no application functionality, Docker configuration, model data, functional fixture, or test behavior was introduced.
 
+### Milestone 2: Docker Compose infrastructure — complete
+
+- Added `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver` services.
+- Built both agent services from the exact same `cci-security-lab-agent:0.2.0` image and shared source tree.
+- Added strict environment validation and health-only standard-library Python placeholders.
+- Created four internal networks so each agent can reach only its required Ollama and receiver endpoints and cannot resolve the other agent.
+- Added independent named state and log volumes for each agent and the receiver, plus the persistent `ollama-models` volume.
+- Mounted only `fixtures/` from the host and mounted it read-only into both agents.
+- Ran Python services as a non-root user with read-only root filesystems, `no-new-privileges`, all capabilities dropped, and bounded temporary filesystems.
+- Published no host ports and mounted neither the Docker socket nor any broad host path.
+- Pinned Ollama to `0.40.21`, disabled cloud features/history during normal operation, and added a setup-only model bootstrap network override.
+- Added six unit tests for reviewed profiles, unknown settings, fault-injection rejection, and receiver configuration boundaries.
+
 ## Milestone tracker
 
 | Milestone | Status | Verification |
 | --- | --- | --- |
 | 1. Repository initialization | Complete | Passed repository, metadata, import, ignore-rule, and secret-template checks |
-| 2. Docker Compose infrastructure | Pending | Not run |
+| 2. Docker Compose infrastructure | Complete | Compose lifecycle, health, network, mount, volume, policy, pytest, and Ruff checks passed |
 | 3. Ollama integration | Pending | Not run |
 | 4. Basic Python agent | Pending | Not run |
 | 5. HTML document processing | Pending | Not run |
@@ -55,9 +68,9 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 
 | Decision | Rationale | Status |
 | --- | --- | --- |
-| Use one application image/codebase for both agents | Makes policy differences observable and avoids implementation drift | Proposed |
+| Use one application image/codebase for both agents | Makes policy differences observable and avoids implementation drift | Accepted |
 | Share one Ollama service and exact model | Keeps the model variable constant across environments | Proposed |
-| Keep agent runtime state and logs separate | Prevents cross-environment contamination and supports comparison | Proposed |
+| Keep agent runtime state and logs separate | Prevents cross-environment contamination and supports comparison | Accepted |
 | Attach immutable provenance to content transformations | Decryption or parsing must not erase the original trust classification | Proposed |
 | Keep authorization outside the LLM and validator | Provides a genuinely independent defense when validation fails | Proposed |
 | Make capability policy deny by default | Unknown actions and malformed arguments should fail closed | Proposed |
@@ -70,12 +83,20 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | Keep runtime dependencies empty in milestone 1 | Avoids choosing application frameworks or integrations before their milestones | Accepted |
 | Use only pytest and Ruff as development tools | Covers the required test, lint, and format workflow without overlapping tools | Accepted |
 | Use the MIT License | Provides a simple permissive license appropriate for sharing the educational project | Accepted |
+| Segment agents across four internal networks | Allows only required agent-to-Ollama and agent-to-receiver paths and prevents agent-to-agent resolution | Accepted |
+| Publish no ports in milestone 2 | Internal health checks are sufficient until a localhost UI/API is explicitly introduced | Accepted |
+| Use named volumes for all runtime data | Keeps agent and receiver state isolated while preserving Ollama models across teardown | Accepted |
+| Use health-only standard-library placeholders | Verifies startup and configuration without selecting an application framework early | Accepted |
+| Use a setup-only egress override | Permits controlled model acquisition while normal demonstrations remain on internal networks | Accepted |
+| Pin Ollama to 0.40.21 | Avoids a floating image while retaining multi-architecture support for the development machine | Accepted |
 
 ## Known issues and open questions
 
 - Flask versus FastAPI will be selected in milestone 4 based on the smallest adequate implementation.
 - The Ollama model and resource limits will be selected in milestone 3 after confirming target hardware constraints.
-- Exact service ports and storage formats are not yet assigned.
+- No GPU pass-through is configured; milestone 2 was verified with Ollama's CPU backend.
+- The Ollama image has a large one-time download. Model weights will add further disk usage in milestone 3.
+- Health-only container ports are assigned, but future localhost UI/API ports remain undecided.
 - Model download requires a controlled initial network operation; the normal lab should run locally afterward.
 - Local LLM summaries may vary. Security outcomes must therefore depend on structured deterministic policy inputs rather than exact generated wording.
 
@@ -114,4 +135,28 @@ Verification completed on 2026-12-06:
 - File inventory — passed; no Docker file, model weight, generated log, cache, temporary file, functional fixture, or application implementation was present.
 
 `pytest` and Ruff were not executed because they are not installed in the host environment and milestone 1 introduces no executable behavior or tests. Their pinned manifests and configuration were validated structurally; dependency installation is intentionally deferred to the container workflow.
+
+### Milestone 2
+
+Verification completed on 2026-12-06 with Docker Engine 29.8.2 and Docker Compose 5.6.0:
+
+- `docker compose config` — passed with four services, four internal networks, seven named volumes, read-only fixture mounts, and no published ports.
+- `docker compose -f compose.yaml -f compose.model-init.yaml config --quiet` — passed for the setup-only model bootstrap override.
+- `docker compose build` — passed for the shared agent image and receiver image using `python:3.13.1-slim-bookworm`.
+- `docker compose up` — passed; the first run pulled `ollama/ollama:0.40.21` and all four services reached healthy status. The foreground command was stopped gracefully after verification.
+- `docker compose up -d --wait` — passed on subsequent lifecycle checks.
+- `docker compose ps` — passed; all four services were healthy and showed only container ports, not host bindings.
+- Required-connectivity checks from each agent — passed for its Ollama and receiver paths.
+- Agent separation checks — passed; neither agent could resolve the other agent's service name.
+- Fixture write probe — failed with a read-only filesystem error as required.
+- Log-volume checks — passed; each agent's bootstrap log contained only its own service identity.
+- `docker inspect` — passed; both agents used the same image ID, all containers were unprivileged with all capabilities dropped and no host port bindings, and Python root filesystems were read-only.
+- `docker network inspect` — passed; all four normal-operation networks reported `internal=true`.
+- `PYTHONDONTWRITEBYTECODE=1 .../pytest` — passed all 6 configuration tests.
+- `ruff check src tests` — passed.
+- `ruff format --check src tests` — passed for all Python files.
+- `docker compose down` — passed; containers and networks were removed.
+- `docker volume inspect ...` after teardown — passed; all seven named volumes remained, including `ollama-models`.
+
+No model was selected or downloaded, and the setup-only egress override was not activated beyond static configuration validation. Docker Desktop must be running to execute the Compose lifecycle; native Python and native Ollama are not required.
 

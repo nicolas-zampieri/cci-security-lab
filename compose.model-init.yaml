@@ -1,0 +1,11 @@
+# Setup-only override. Use it only while downloading the model selected in milestone 3.
+# A subsequent normal `docker compose up` recreates Ollama without this egress network.
+services:
+  ollama:
+    networks:
+      model-bootstrap:
+
+networks:
+  model-bootstrap:
+    internal: false
+

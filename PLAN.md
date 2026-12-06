@@ -23,7 +23,7 @@
 
 ## 2. Docker Compose infrastructure
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 4–6 hours
 - **Dependencies:** Milestone 1
 - **Objectives:** Define the `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver` services; build one shared application image; configure private networking, localhost-only exposure, health checks, separate state/log paths, read-only fixture mounts, and a named Ollama volume.

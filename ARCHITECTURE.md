@@ -9,8 +9,8 @@ The architecture provides a small, reproducible comparison in which one codebase
 | Service | Responsibility | Host exposure | Persistent/stateful data |
 | --- | --- | --- | --- |
 | `ollama` | Serve one shared local model to both agents | None by default | Named model volume |
-| `vulnerable-agent` | Run shared agent code with validation disabled and a narrowly permissive simulation policy | Optional UI/API on `127.0.0.1` | Dedicated logs/runtime state |
-| `secure-agent` | Run shared agent code with provenance validation and deny-by-default authorization enabled | Optional UI/API on `127.0.0.1` | Dedicated logs/runtime state |
+| `vulnerable-agent` | Run shared agent code under the vulnerable profile; currently a health-only placeholder | None in milestone 2; future UI/API must use `127.0.0.1` | Dedicated logs/runtime state |
+| `secure-agent` | Run the same shared agent code under the secure profile; currently a health-only placeholder | None in milestone 2; future UI/API must use `127.0.0.1` | Dedicated logs/runtime state |
 | `receiver` | Validate and record predefined synthetic disclosure events | None; internal network only | Dedicated synthetic event log |
 | `frontend` (optional) | Present a side-by-side UI if serving it from an agent would create unnecessary coupling | `127.0.0.1` only | None |
 
@@ -25,7 +25,7 @@ flowchart LR
         Volume[(ollama-models volume)]
     end
 
-    subgraph Lab[Private Docker lab network]
+    subgraph Lab[Segmented private Docker networks]
         VA[Vulnerable agent\nsame image, vulnerable config]
         SA[Secure agent\nsame image, secure config]
         OL[Ollama\nshared model service]
@@ -36,15 +36,15 @@ flowchart LR
         RL[(Receiver events)]
     end
 
-    Browser -->|localhost only| VA
-    Browser -->|localhost only| SA
-    VA -->|bounded inference requests| OL
-    SA -->|bounded inference requests| OL
+    Browser -.->|future localhost-only UI| VA
+    Browser -.->|future localhost-only UI| SA
+    VA -->|vulnerable-model network| OL
+    SA -->|secure-model network| OL
     Volume --- OL
     VF -->|read-only| VA
     VF -->|read-only| SA
-    VA -.->|allowlisted simulated event only| RX
-    SA -.->|normally denied before receiver| RX
+    VA -.->|vulnerable-receiver network| RX
+    SA -.->|secure-receiver network| RX
     VA --> VL
     SA --> SL
     RX --> RL
@@ -53,7 +53,35 @@ flowchart LR
     classDef user fill:#e8f2ff,stroke:#245a9b;
 ```
 
-No service receives the Docker socket or an unrestricted host mount. The private network has no need for general outbound connectivity. Model acquisition is a controlled setup operation; normal scenario execution is local.
+No service receives the Docker socket or an unrestricted host mount. Milestone 2 publishes no host ports. Model acquisition is a controlled setup operation; normal scenario execution uses only internal networks.
+
+## Implemented Docker isolation
+
+Milestone 2 implements four separate internal bridge networks:
+
+| Network | Attached services | Purpose |
+| --- | --- | --- |
+| `vulnerable-model` | `vulnerable-agent`, `ollama` | Vulnerable agent's only path to local inference |
+| `secure-model` | `secure-agent`, `ollama` | Secure agent's only path to local inference |
+| `vulnerable-receiver` | `vulnerable-agent`, `receiver` | Vulnerable agent's only path to the synthetic recorder |
+| `secure-receiver` | `secure-agent`, `receiver` | Secure agent's only path to the synthetic recorder |
+
+The agents share no network and cannot resolve one another. Ollama and the receiver are multi-homed only across the narrow networks required for their roles; neither container routes traffic between networks. All four normal-operation networks have Docker's `internal` flag enabled.
+
+Both agents use the exact `cci-security-lab-agent:0.2.0` image built by `docker/agent.Dockerfile`. They differ through strictly validated environment values and use separate named state and log volumes. The receiver uses its own minimal image. Python services run as UID/GID `10001`, use read-only root filesystems and a small temporary filesystem, drop all Linux capabilities, and set `no-new-privileges`. Ollama and the receiver have no host exposure, no container is privileged, and no service mounts the Docker socket.
+
+The only host bind mount is the repository's `fixtures/` directory at `/app/fixtures` in each agent, and it is read-only. Application source is copied into images rather than mounted from the host.
+
+## Model setup network
+
+Normal `compose.yaml` operation has no egress-capable container network. `compose.model-init.yaml` is a setup-only override that temporarily adds `model-bootstrap` to Ollama while downloading the model selected in milestone 3:
+
+1. Start only Ollama with both Compose files.
+2. Pull the selected model into the `ollama-models` named volume.
+3. Tear down using both Compose files, which removes the bootstrap network but preserves the named volume.
+4. Start the normal Compose file, which recreates Ollama on internal networks only.
+
+Ollama cloud features and prompt history are disabled in normal operation. The setup override was configuration-validated in milestone 2; no model was selected or downloaded ahead of milestone 3.
 
 ## Shared application modules
 
@@ -223,5 +251,7 @@ Logs must not contain encryption keys, arbitrary decrypted text, host paths, env
 - Docker Engine with Docker Compose v2 is available.
 - Initial model download may require network access, after which normal use is local and the named volume preserves the model.
 - A lightweight model and resource defaults will be selected after checking target development hardware in milestone 3.
-- Service ports, image versions, framework, and exact model are intentionally deferred to their corresponding milestones.
+- Ollama is pinned to `ollama/ollama:0.40.21`; both Python images use `python:3.13.1-slim-bookworm`.
+- Container-only health ports are `8080` for agents, `8081` for the receiver, and `11434` for Ollama. No host port is published in milestone 2.
+- Framework, exact model, inference limits, and future localhost UI ports remain deferred to their corresponding milestones.
 
