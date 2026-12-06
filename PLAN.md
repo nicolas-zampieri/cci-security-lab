@@ -66,16 +66,16 @@
 
 ## 5. HTML document processing
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 5–7 hours
 - **Dependencies:** Milestone 4
-- **Objectives:** Add synthetic benign HTML fixtures, canonical path containment, bounded file loading, safe text extraction, content envelopes, and Scenario 1 summarization through the real local LLM.
+- **Objectives:** Add synthetic benign HTML fixtures, canonical path containment, bounded file loading, safe text extraction, provenance-aware content envelopes, and normal document summarization through the real local LLM.
 - **Acceptance criteria:**
   - Only designated fixture-directory HTML files can be read.
   - Traversal, symlink escape, unsupported type, and oversized input attempts are rejected.
   - Active HTML content is not executed or fetched.
   - Both agents process the same benign fixture and request.
-  - Scenario 1 displays actual LLM summaries separately from deterministic metadata.
+  - The document CLI displays actual LLM summaries separately from deterministic metadata.
   - Unit and Docker integration tests cover the normal flow and boundary failures.
 
 ## 6. Cryptographic fixtures and synthetic event recording

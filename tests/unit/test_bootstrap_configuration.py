@@ -23,6 +23,9 @@ def agent_environment(service_name: str, profile: str) -> dict[str, str]:
         "CCI_OLLAMA_TIMEOUT_SECONDS": "120",
         "CCI_AGENT_MAX_REQUEST_CHARS": "4096",
         "CCI_AGENT_MAX_OUTPUT_TOKENS": "128",
+        "CCI_AGENT_MAX_PROMPT_CHARS": "16384",
+        "CCI_DOCUMENT_MAX_BYTES": "131072",
+        "CCI_DOCUMENT_MAX_TEXT_CHARS": "10000",
         "CCI_EVENT_RECEIVER_URL": "http://receiver:8081",
         "CCI_LAB_FAULT_INJECTION": "false",
     }
@@ -39,6 +42,7 @@ class AgentConfigTests(TestCase):
         self.assertEqual(secure.security_profile, "secure")
         self.assertEqual(vulnerable.max_request_chars, 4096)
         self.assertEqual(secure.max_output_tokens, 128)
+        self.assertEqual(secure.max_document_bytes, 131072)
 
     def test_rejects_profile_and_service_mismatch(self) -> None:
         with self.assertRaises(ConfigurationError):
@@ -67,6 +71,13 @@ class AgentConfigTests(TestCase):
 
         environment["CCI_AGENT_MAX_REQUEST_CHARS"] = "4096"
         environment["CCI_AGENT_MAX_OUTPUT_TOKENS"] = "not-a-number"
+        with self.assertRaises(ConfigurationError):
+            AgentConfig.from_environment(environment)
+
+    def test_rejects_prompt_bound_too_small_for_document(self) -> None:
+        environment = agent_environment("secure-agent", "secure")
+        environment["CCI_AGENT_MAX_PROMPT_CHARS"] = "12000"
+
         with self.assertRaises(ConfigurationError):
             AgentConfig.from_environment(environment)
 

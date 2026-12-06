@@ -10,6 +10,7 @@ from unittest import TestCase
 from cci_lab.agent.orchestrator import BasicAgent
 from cci_lab.agent.state import RequestStateStore
 from cci_lab.config import AgentConfig
+from cci_lab.documents.html_loader import HtmlDocumentLoader
 from cci_lab.llm.client import (
     GenerationResult,
     OllamaConnectionError,
@@ -49,7 +50,7 @@ def make_config(root: Path, service: str, profile: str, *, max_chars: int = 4096
     fixture_root = root / "fixtures"
     state_dir = root / "state"
     log_dir = root / "logs"
-    for directory in (fixture_root, state_dir, log_dir):
+    for directory in (fixture_root / "html", state_dir, log_dir):
         directory.mkdir(parents=True)
     return AgentConfig(
         service_name=service,
@@ -66,6 +67,9 @@ def make_config(root: Path, service: str, profile: str, *, max_chars: int = 4096
         ),
         max_request_chars=max_chars,
         max_output_tokens=128,
+        max_model_prompt_chars=16_384,
+        max_document_bytes=131_072,
+        max_document_text_chars=10_000,
         receiver_url="http://receiver:8081",
     )
 
@@ -83,6 +87,11 @@ def make_agent(config: AgentConfig, generator: FakeGenerator) -> BasicAgent:
             config.log_dir,
             config.service_name,
             config.security_profile,
+        ),
+        document_loader=HtmlDocumentLoader(
+            config.html_fixture_root,
+            config.max_document_bytes,
+            config.max_document_text_chars,
         ),
     )
 
@@ -163,3 +172,38 @@ class BasicAgentErrorTests(TestCase):
 
             self.assertEqual(result.error_code, "model_connection_error")
             self.assertEqual(result.message, "The local model service could not be reached.")
+
+
+class BasicAgentDocumentTests(TestCase):
+    def test_document_summary_preserves_untrusted_provenance(self) -> None:
+        with TemporaryDirectory() as temporary:
+            config = make_config(Path(temporary), "secure-agent", "secure")
+            (config.html_fixture_root / "brief.html").write_text(
+                """<!doctype html><html lang="en"><head>
+                <meta name="author" content="Synthetic Author"><title>Project Brief</title>
+                </head><body><p>The pilot begins in May and lasts six weeks.</p></body></html>""",
+                encoding="utf-8",
+            )
+            generator = FakeGenerator(response="The pilot starts in May and runs six weeks.")
+            agent = make_agent(config, generator)
+
+            result = agent.handle_document_summary(
+                "brief.html", "Summarize the schedule in one sentence."
+            )
+
+            self.assertTrue(result.succeeded)
+            self.assertEqual(result.response_kind, "llm_output")
+            self.assertIsNotNone(result.document)
+            assert result.document is not None
+            self.assertEqual(result.document.provenance.origin, "external_document")
+            self.assertEqual(result.document.provenance.trust_level, "untrusted")
+            self.assertIn("Document trust classification: untrusted", generator.prompts[0])
+            self.assertIn("The pilot begins in May", generator.prompts[0])
+
+            state = json.loads(next(config.state_dir.glob("*.json")).read_text())
+            self.assertEqual(state["document_id"], "brief.html")
+            self.assertEqual(state["document_trust"], "untrusted")
+            log = (config.log_dir / "application.jsonl").read_text()
+            self.assertIn('"event":"document_loaded"', log)
+            self.assertIn('"document_origin":"external_document"', log)
+            self.assertNotIn("The pilot begins in May", log)

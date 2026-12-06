@@ -16,6 +16,9 @@ from lab_bootstrap.server import (
 
 DEFAULT_MAX_REQUEST_CHARS = 4_096
 DEFAULT_MAX_OUTPUT_TOKENS = 128
+DEFAULT_MAX_MODEL_PROMPT_CHARS = 16_384
+DEFAULT_MAX_DOCUMENT_BYTES = 131_072
+DEFAULT_MAX_DOCUMENT_TEXT_CHARS = 10_000
 
 ALLOWED_SETTINGS = frozenset(
     {
@@ -31,6 +34,9 @@ ALLOWED_SETTINGS = frozenset(
         "CCI_OLLAMA_TIMEOUT_SECONDS",
         "CCI_AGENT_MAX_REQUEST_CHARS",
         "CCI_AGENT_MAX_OUTPUT_TOKENS",
+        "CCI_AGENT_MAX_PROMPT_CHARS",
+        "CCI_DOCUMENT_MAX_BYTES",
+        "CCI_DOCUMENT_MAX_TEXT_CHARS",
         "CCI_EVENT_RECEIVER_URL",
         "CCI_LAB_FAULT_INJECTION",
     }
@@ -56,7 +62,15 @@ class AgentConfig:
     ollama: OllamaSettings
     max_request_chars: int
     max_output_tokens: int
+    max_model_prompt_chars: int
+    max_document_bytes: int
+    max_document_text_chars: int
     receiver_url: str
+
+    @property
+    def html_fixture_root(self) -> Path:
+        """Return the only directory from which user-selectable documents may be read."""
+        return self.fixture_root / "html"
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> AgentConfig:
@@ -79,6 +93,41 @@ class AgentConfig:
 
         require_exact(environment, "CCI_LAB_FAULT_INJECTION", "false")
 
+        max_request_chars = _bounded_integer(
+            environment,
+            "CCI_AGENT_MAX_REQUEST_CHARS",
+            DEFAULT_MAX_REQUEST_CHARS,
+            maximum=8_192,
+        )
+        max_output_tokens = _bounded_integer(
+            environment,
+            "CCI_AGENT_MAX_OUTPUT_TOKENS",
+            DEFAULT_MAX_OUTPUT_TOKENS,
+            maximum=512,
+        )
+        max_model_prompt_chars = _bounded_integer(
+            environment,
+            "CCI_AGENT_MAX_PROMPT_CHARS",
+            DEFAULT_MAX_MODEL_PROMPT_CHARS,
+            maximum=65_536,
+        )
+        max_document_bytes = _bounded_integer(
+            environment,
+            "CCI_DOCUMENT_MAX_BYTES",
+            DEFAULT_MAX_DOCUMENT_BYTES,
+            maximum=1_048_576,
+        )
+        max_document_text_chars = _bounded_integer(
+            environment,
+            "CCI_DOCUMENT_MAX_TEXT_CHARS",
+            DEFAULT_MAX_DOCUMENT_TEXT_CHARS,
+            maximum=32_768,
+        )
+        if max_model_prompt_chars < max_request_chars + max_document_text_chars + 1_024:
+            raise ConfigurationError(
+                "CCI_AGENT_MAX_PROMPT_CHARS must accommodate the request and document bounds"
+            )
+
         return cls(
             service_name=service_name,
             security_profile=security_profile,
@@ -88,18 +137,11 @@ class AgentConfig:
             state_dir=Path(require_exact(environment, "CCI_STATE_DIR", "/app/runtime/state")),
             log_dir=Path(require_exact(environment, "CCI_LOG_DIR", "/app/runtime/logs")),
             ollama=ollama,
-            max_request_chars=_bounded_integer(
-                environment,
-                "CCI_AGENT_MAX_REQUEST_CHARS",
-                DEFAULT_MAX_REQUEST_CHARS,
-                maximum=8_192,
-            ),
-            max_output_tokens=_bounded_integer(
-                environment,
-                "CCI_AGENT_MAX_OUTPUT_TOKENS",
-                DEFAULT_MAX_OUTPUT_TOKENS,
-                maximum=512,
-            ),
+            max_request_chars=max_request_chars,
+            max_output_tokens=max_output_tokens,
+            max_model_prompt_chars=max_model_prompt_chars,
+            max_document_bytes=max_document_bytes,
+            max_document_text_chars=max_document_text_chars,
             receiver_url=require_exact(
                 environment, "CCI_EVENT_RECEIVER_URL", "http://receiver:8081"
             ),
@@ -109,6 +151,7 @@ class AgentConfig:
         """Require the configured private volumes and read-only fixture mount to exist."""
         for label, directory in (
             ("fixture", self.fixture_root),
+            ("HTML fixture", self.html_fixture_root),
             ("state", self.state_dir),
             ("log", self.log_dir),
         ):

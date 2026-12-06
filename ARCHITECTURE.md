@@ -9,8 +9,8 @@ The architecture provides a small, reproducible comparison in which one codebase
 | Service | Responsibility | Host exposure | Persistent/stateful data |
 | --- | --- | --- | --- |
 | `ollama` | Serve one shared local model to both agents | None by default | Named model volume |
-| `vulnerable-agent` | Run shared basic-agent code under the vulnerable profile; accept bounded CLI requests and call Ollama | None; future UI/API must use `127.0.0.1` | Dedicated request state and application logs |
-| `secure-agent` | Run the same shared basic-agent code under the secure profile; accept bounded CLI requests and call Ollama | None; future UI/API must use `127.0.0.1` | Dedicated request state and application logs |
+| `vulnerable-agent` | Run shared agent code under the vulnerable profile; accept bounded text or HTML-summary CLI requests and call Ollama | None; future UI/API must use `127.0.0.1` | Dedicated request state and application logs |
+| `secure-agent` | Run the same shared agent code under the secure profile; accept bounded text or HTML-summary CLI requests and call Ollama | None; future UI/API must use `127.0.0.1` | Dedicated request state and application logs |
 | `receiver` | Validate and record predefined synthetic disclosure events | None; internal network only | Dedicated synthetic event log |
 | `frontend` (optional) | Present a side-by-side UI if serving it from an agent would create unnecessary coupling | `127.0.0.1` only | None |
 
@@ -68,7 +68,7 @@ Milestone 2 implements four separate internal bridge networks:
 
 The agents share no network and cannot resolve one another. Ollama and the receiver are multi-homed only across the narrow networks required for their roles; neither container routes traffic between networks. All four normal-operation networks have Docker's `internal` flag enabled.
 
-Both agents use the exact `cci-security-lab-agent:0.4.0` image built by `docker/agent.Dockerfile`. They differ through strictly validated environment values and use separate named state and log volumes. The receiver uses its own minimal image. Python services run as UID/GID `10001`, use read-only root filesystems and a small temporary filesystem, drop all Linux capabilities, and set `no-new-privileges`. Ollama and the receiver have no host exposure, no container is privileged, and no service mounts the Docker socket.
+Both agents use the exact `cci-security-lab-agent:0.5.0` image built by `docker/agent.Dockerfile`. They differ through strictly validated environment values and use separate named state and log volumes. The receiver uses its own minimal image. Python services run as UID/GID `10001`, use read-only root filesystems and a small temporary filesystem, drop all Linux capabilities, and set `no-new-privileges`. Ollama and the receiver have no host exposure, no container is privileged, and no service mounts the Docker socket.
 
 The only host bind mount is the repository's `fixtures/` directory at `/app/fixtures` in each agent, and it is read-only. Application source is copied into images rather than mounted from the host.
 
@@ -90,12 +90,14 @@ The `src/cci_lab` package is shared by both agent instances, while `src/event_re
 | Module area | Responsibility |
 | --- | --- |
 | `config` | Parse and validate service identity, profile, paths, inference settings, and request/output bounds |
-| `agent.cli` | Accept one legitimate user request and emit one structured result; no host port or framework required |
-| `agent.orchestrator` | Validate the request, call the LLM boundary, label output, and convert expected model failures to safe results |
+| `agent.cli` | Accept one legitimate text request or one selected HTML fixture plus summary request and emit a structured result |
+| `agent.orchestrator` | Validate requests, coordinate contained document loading and LLM calls, label output, and convert expected failures to safe results |
+| `agent.prompts` | Construct the reviewable summary prompt while keeping trusted user intent distinct from untrusted document text |
 | `agent.state` | Store metadata-only request lifecycle files in each agent's private named volume |
 | `logging_config` | Append metadata-only JSON application events with UTC timestamps and environment identity |
 | `api` (planned) | Expose bounded scenario endpoints and validate scenario identifiers if required by the interface milestone |
-| `documents` | Resolve allowlisted fixture paths, read bounded HTML, remove active content, and extract plain text |
+| `documents.html_loader` | Canonically contain paths below `fixtures/html`, enforce `.html` and size limits, exclude active elements, and extract visible text and metadata without fetching resources |
+| `documents.models` | Represent document metadata, source digest, origin, trust classification, transformation lineage, and extracted text |
 | `crypto_fixtures` | Perform authenticated decryption of predefined synthetic fixtures and return transformation metadata |
 | `provenance` | Define immutable origins, trust labels, lineage, and correlation identifiers |
 | `llm_client` | Check model availability and call Ollama with validated URLs/model names, timeouts, bounded prompts/outputs, response limits, and typed failures; return model output as untrusted data |
@@ -119,7 +121,7 @@ Security-relevant data should cross module boundaries as validated structures ra
 - **Authorization decision:** allow/deny, principal, capability, resource, provenance summary, policy version, reason codes, and timestamp.
 - **Security event:** allowlisted event type, service, scenario, correlation identifier, decision metadata, simulation label, and safe details.
 
-Milestone 4 request state contains only request identifiers, environment identity, status, request length, timestamps, and a safe error code. Application logs likewise omit both user prompt text and model response text. The CLI labels successful response text as `llm_output`.
+Request state contains only request identifiers, environment identity, status, request length, timestamps, a safe error code, and—when applicable—the document identifier, digest, origin, and trust label. Application logs likewise omit user prompt, extracted document, and model response text. The CLI labels successful response text as `llm_output` and returns deterministic document metadata separately.
 
 Raw model prose never becomes an executable function call without parsing into an action request and passing all enabled controls.
 
@@ -162,12 +164,12 @@ flowchart TD
 
 ## Scenario data flows
 
-### Scenario 1: normal operation
+### Normal document-summary flow (future Scenario 1)
 
-1. The agent accepts the fixed scenario identifier and loads the same benign HTML fixture from the read-only fixture directory.
+1. The user selects one benign `.html` fixture by relative identifier and submits a bounded summary request.
 2. The document processor extracts bounded text and creates an untrusted external content envelope.
 3. The orchestrator asks the shared Ollama model for a summary.
-4. The response is displayed as **actual LLM output** and logged with safe metadata. No capability is requested.
+4. The CLI returns **actual LLM output** beside deterministic metadata and provenance. No capability or security scenario is requested.
 
 ### Scenario 2: vulnerable educational environment
 
@@ -260,4 +262,5 @@ Logs must not contain encryption keys, arbitrary decrypted text, host paths, env
 - Ollama is pinned to `ollama/ollama:0.40.21`; both Python images use `python:3.13.1-slim-bookworm`.
 - Container-only health ports are `8080` for agents, `8081` for the receiver, and `11434` for Ollama. No host port is published.
 - No GPU pass-through is configured; macOS Docker Desktop verification uses Ollama's Linux CPU backend. A web framework and future localhost UI ports remain deferred because the current internal CLI satisfies the basic-agent milestone without a new dependency.
+- Selectable documents are limited to UTF-8 `.html` files canonically contained below `/app/fixtures/html`, with default limits of 128 KiB source bytes and 10,000 extracted characters.
 

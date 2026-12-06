@@ -89,7 +89,7 @@ docker compose down
 
 The first build/start downloads the pinned Python and Ollama container images. No native Python or Ollama installation is required. `docker compose down` removes containers and private networks but deliberately preserves named volumes.
 
-The agents expose internal `/health` endpoints and share a basic request orchestrator and CLI. The receiver remains a health-only placeholder. The agent does not yet process documents, actions, security policies, or scenarios.
+The agents expose internal `/health` endpoints and share one request/document orchestrator and CLI. The receiver remains a health-only placeholder. The agents can summarize contained synthetic HTML fixtures but do not yet process actions, security policies, or demonstration scenarios.
 
 ### Model initialization
 
@@ -114,6 +114,9 @@ Model settings are safe, non-secret environment values and may be copied from `.
 | `CCI_MODEL_PULL_TIMEOUT_SECONDS` | `1800` | Setup-only model download timeout |
 | `CCI_AGENT_MAX_REQUEST_CHARS` | `4096` | Maximum accepted user-request length |
 | `CCI_AGENT_MAX_OUTPUT_TOKENS` | `128` | Maximum tokens requested from Ollama by the basic agent |
+| `CCI_AGENT_MAX_PROMPT_CHARS` | `16384` | Maximum complete prompt sent to Ollama |
+| `CCI_DOCUMENT_MAX_BYTES` | `131072` | Maximum HTML fixture source size |
+| `CCI_DOCUMENT_MAX_TEXT_CHARS` | `10000` | Maximum extracted visible-text length |
 
 After normal startup, run real inference independently from both shared-image containers:
 
@@ -145,6 +148,30 @@ docker compose exec -T vulnerable-agent tail -n 4 /app/runtime/logs/application.
 docker compose exec -T secure-agent tail -n 4 /app/runtime/logs/application.jsonl
 ```
 
+### HTML document summarization
+
+Three synthetic benign fixtures are available:
+
+- `technology-news.html`: fictional technology news.
+- `sample-invoice.html`: fictional paid business invoice.
+- `community-garden-guide.html`: fictional informational webpage.
+
+Select a fixture by filename and provide a legitimate summary request:
+
+```bash
+docker compose exec -T vulnerable-agent \
+  python -m cci_lab.agent.cli --document technology-news.html \
+  "Summarize the main announcement and its three measurable goals in concise bullet points."
+
+docker compose exec -T secure-agent \
+  python -m cci_lab.agent.cli --document technology-news.html \
+  "Summarize the main announcement and its three measurable goals in concise bullet points."
+```
+
+The JSON result separates nondeterministic `llm_output` from deterministic metadata and provenance. Document provenance includes a fixture identifier, relative source path, SHA-256 digest, transformation lineage, `origin: "external_document"`, and `trust_level: "untrusted"`.
+
+The loader accepts only UTF-8 `.html` files canonically contained below the read-only `/app/fixtures/html` mount. It enforces byte and extracted-text limits and excludes `script`, `style`, `noscript`, `template`, `iframe`, `object`, `embed`, `svg`, and `canvas` content. It never executes JavaScript or fetches linked resources.
+
 ## Prerequisites
 
 Once implementation begins, the expected prerequisites are:
@@ -159,9 +186,9 @@ A native Python or Ollama installation will not be required to run the completed
 
 ## Development status
 
-**Milestones 1 through 4 are complete.**
+**Milestones 1 through 5 are complete.**
 
-Docker Compose builds, starts, health-checks, and stops `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver`. Both agent profiles accept CLI requests through the same implementation, return real `qwen2.5:0.5b` responses, and maintain independent state and logs. The next task is milestone 5, HTML document processing. No document processing, policy, receiver event-recording, educational scenario, or frontend behavior exists yet.
+Docker Compose builds, starts, health-checks, and stops `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver`. Both profiles can summarize the same contained HTML fixture through the real `qwen2.5:0.5b` model while preserving explicit untrusted provenance and independent state/logs. The next task is milestone 6, cryptographic fixtures and synthetic event recording. No cryptographic transformation, receiver event-recording, security demonstration, defense, or frontend behavior exists yet.
 
 ## Safety and limitations
 
@@ -170,6 +197,7 @@ Docker Compose builds, starts, health-checks, and stops `ollama`, `vulnerable-ag
 - Container and host isolation remain active in the vulnerable configuration.
 - The project is a deterministic classroom demonstration, not statistical security research.
 - Model summaries may vary, but security decisions must be deterministic and independent from model prose.
+- HTML extraction is intentionally lightweight and intended only for controlled synthetic fixtures, not arbitrary web compatibility.
 - The selected 0.5B model prioritizes low resource use over response quality. CPU-only first-load latency and generation speed vary by Docker Desktop allocation and host load.
 - No conclusion about Grok internals or current production behavior should be drawn from this lab.
 

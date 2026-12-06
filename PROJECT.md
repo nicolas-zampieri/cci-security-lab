@@ -42,7 +42,7 @@ The scenarios are fixed for reproducibility. Security decisions are nevertheless
 
 - A lightweight Llama or Qwen model runs locally through Ollama.
 - Scenario 1 performs actual model inference rather than returning a stored summary.
-- The agent loads only allowlisted HTML files below a designated read-only fixture directory.
+- The agent loads only bounded UTF-8 HTML files canonically contained below a designated read-only fixture directory.
 - HTML extraction excludes active content and produces bounded plain text with source metadata.
 
 ### Cryptographic fixture processing

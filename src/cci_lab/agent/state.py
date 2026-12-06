@@ -8,6 +8,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from secrets import token_hex
 
+from cci_lab.documents.models import DocumentProvenance
+
 
 @dataclass(frozen=True)
 class RequestState:
@@ -21,6 +23,10 @@ class RequestState:
     started_at: str
     completed_at: str | None = None
     error_code: str | None = None
+    document_id: str | None = None
+    document_origin: str | None = None
+    document_trust: str | None = None
+    document_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -60,6 +66,22 @@ class RequestStateStore:
         )
         self._write(completed)
         return completed
+
+    def attach_document(
+        self,
+        state: RequestState,
+        provenance: DocumentProvenance,
+    ) -> RequestState:
+        """Persist the selected document identity and inherited trust without its content."""
+        updated = replace(
+            state,
+            document_id=provenance.fixture_id,
+            document_origin=provenance.origin,
+            document_trust=provenance.trust_level,
+            document_sha256=provenance.sha256,
+        )
+        self._write(updated)
+        return updated
 
     def _write(self, state: RequestState) -> None:
         target = self.state_dir / f"{state.request_id}.json"

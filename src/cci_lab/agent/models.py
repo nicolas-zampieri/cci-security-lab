@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from cci_lab.documents.models import DocumentDescriptor
+
 
 @dataclass(frozen=True)
 class AgentResponse:
@@ -16,6 +18,7 @@ class AgentResponse:
     model: str
     response_kind: str | None = None
     response: str | None = None
+    document: DocumentDescriptor | None = None
     error_code: str | None = None
     message: str | None = None
 
@@ -33,6 +36,7 @@ class AgentResponse:
             "model": self.model,
             "response_kind": self.response_kind,
             "response": self.response,
+            "document": None if self.document is None else self.document.to_dict(),
             "error_code": self.error_code,
             "message": self.message,
         }

@@ -1,1 +1,1 @@
-"""Restricted document-processing boundary; implementation begins in milestone 5."""
+"""Restricted, provenance-aware synthetic HTML document-processing boundary."""

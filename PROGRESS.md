@@ -2,13 +2,13 @@
 
 ## Status summary
 
-- **Current phase:** Milestone 4 complete
-- **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure; 3. Ollama integration; 4. Basic Python agent
-- **Next milestone:** 5. HTML document processing
-- **Application functionality:** Bounded CLI requests, basic Ollama orchestration, independent request state, structured application logs, and graceful expected-model errors
+- **Current phase:** Milestone 5 complete
+- **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure; 3. Ollama integration; 4. Basic Python agent; 5. HTML document processing
+- **Next milestone:** 6. Cryptographic fixtures and synthetic event recording
+- **Application functionality:** Bounded text and HTML-summary CLI requests, contained non-executing HTML extraction, explicit untrusted provenance, real Ollama summaries, independent state/logs, and graceful boundary errors
 - **Last updated:** 2026-12-06
 
-Docker Compose builds and runs the four required services with segmented private networking, isolated state, health checks, and hardened Python containers. Both agent profiles use one basic orchestrator and CLI to submit legitimate bounded requests to Ollama, label real model output, and record separate metadata-only state and logs. No receiver event ingestion, security control, document processing, scenario, or frontend behavior has been implemented.
+Docker Compose builds and runs the four required services with segmented private networking, isolated state, health checks, and hardened Python containers. Both agent profiles use one orchestrator and CLI to submit legitimate requests or summarize selected contained HTML fixtures through Ollama. Document metadata and untrusted provenance remain separate from model output. No receiver event ingestion, cryptographic transformation, security scenario, defense, or frontend behavior has been implemented.
 
 ## Completed work
 
@@ -69,6 +69,18 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 - Verified the same legitimate request through both agent containers and verified a controlled missing-model failure.
 - Added five unit tests for bounded configuration, shared request handling, profile separation, state/log isolation, request validation, timeouts, and connection failures.
 
+### Milestone 5: HTML document processing — complete
+
+- Added a standard-library HTML loader restricted to the canonical `fixtures/html` directory.
+- Enforced `.html` type checks, a default 128 KiB source limit, a 10,000-character extracted-text limit, strict UTF-8 decoding, missing-file handling, and traversal/symlink containment.
+- Used `HTMLParser` only; no browser, JavaScript runtime, URL fetcher, or new dependency was added.
+- Excluded active or embedded elements including scripts, styles, frames, objects, templates, SVG, and canvas from extracted text.
+- Added typed document metadata and provenance with relative fixture identity, SHA-256 digest, transformation lineage, `external_document` origin, and `untrusted` trust classification.
+- Propagated document provenance through the summary response, request state, and metadata-only application logs without persisting document or model text.
+- Added a reviewable document-summary prompt that keeps the trusted user request distinct from the external document data.
+- Added three realistic synthetic fixtures: technology news, a paid invoice, and a community garden information page.
+- Added seven unit tests covering shipped fixtures, extraction, metadata, provenance, active-content exclusion, traversal, absolute paths, symlink escape, missing files, unsupported types, size limits, prompt propagation, and configuration bounds.
+
 ## Milestone tracker
 
 | Milestone | Status | Verification |
@@ -77,7 +89,7 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | 2. Docker Compose infrastructure | Complete | Compose lifecycle, health, network, mount, volume, policy, pytest, and Ruff checks passed |
 | 3. Ollama integration | Complete | Model initialization, persistence, both-agent inference, pytest, Ruff, Compose, and isolation checks passed |
 | 4. Basic Python agent | Complete | Both-agent real inference, isolated state/logs, graceful failure, Compose, pytest, and Ruff checks passed |
-| 5. HTML document processing | Pending | Not run |
+| 5. HTML document processing | Complete | Both-agent real summaries, provenance, path/type/size boundaries, Compose, pytest, and Ruff checks passed |
 | 6. Cryptographic fixtures and synthetic event recording | Pending | Not run |
 | 7. Vulnerable educational demonstration | Pending | Not run |
 | 8. Pre-execution guardrails | Pending | Not run |
@@ -120,6 +132,10 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | Store one metadata-only file per request | Provides simple independent lifecycle state without a database or shared mutable counter | Accepted |
 | Exclude prompts and responses from state and logs | Preserves observability while avoiding unnecessary content retention | Accepted |
 | Map expected Ollama failures to stable error codes | Gives callers graceful, testable failures without exposing internal exception details | Accepted |
+| Restrict selection to `fixtures/html` | Narrows user-controlled file access beyond the broader read-only fixture mount | Accepted |
+| Use Python `HTMLParser` | Extracts controlled fixture text without a browser, script execution, remote fetching, or a new dependency | Accepted |
+| Classify every HTML fixture as external and untrusted | Benign subject matter and local storage do not grant document content application authority | Accepted |
+| Return provenance beside, not inside, LLM output | Keeps deterministic source facts distinguishable from nondeterministic summary prose | Accepted |
 
 ## Known issues and open questions
 
@@ -130,6 +146,7 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 - The Ollama image has a large one-time download, and the selected model adds approximately 398 MB to the named volume.
 - Health-only container ports are assigned, but future localhost UI/API ports remain undecided.
 - Metadata state currently uses one small file per request and has no retention pruning; this is adequate for the bounded classroom lab but not a production storage design.
+- HTML extraction is deliberately lightweight and supports controlled synthetic fixtures rather than malformed or browser-specific web content.
 - Model download requires a controlled initial network operation; the normal lab should run locally afterward.
 - Local LLM summaries may vary. Security outcomes must therefore depend on structured deterministic policy inputs rather than exact generated wording.
 
@@ -232,7 +249,29 @@ Verification completed on 2026-12-06:
 - Agent log inspection — passed; vulnerable and secure events contained distinct service/profile/request identifiers and no prompt or model-response text.
 - Agent state inspection — passed; request records existed only in their respective named volumes and contained metadata-only completed or failed lifecycle status.
 - `docker inspect ...` — passed; both agents used the same image ID, read-only root filesystems, no privileged mode, and no host port bindings.
-- `docker compose down` — passed; containers and private networks were removed while named model, state, and log volumes remained.
+- `docker compose down` — passed; all containers and private networks were removed while named model, state, and log volumes remained.
 
 The CLI is an internal Docker interaction surface, not the final browser interface. It accepts plain legitimate user text only and exposes no documents, tools, actions, receiver calls, vulnerability simulation, or defense behavior.
+
+### Milestone 5
+
+Verification completed on 2026-12-06:
+
+- `PYTHONDONTWRITEBYTECODE=1 /tmp/cci-lab-m5-verify/bin/pytest` — passed all 27 tests.
+- `/tmp/cci-lab-m5-verify/bin/ruff check src tests` — passed.
+- `/tmp/cci-lab-m5-verify/bin/ruff format --check src tests` — passed for all 28 Python files.
+- `docker compose config --quiet` — passed with identical document and prompt limits for both agents.
+- `docker compose -f compose.yaml -f compose.model-init.yaml config --quiet` — passed; the setup-only model initializer remains valid.
+- `docker compose build` — passed for `cci-security-lab-agent:0.5.0` and the receiver image.
+- `docker compose up -d --wait` — passed; all four services became healthy without published host ports.
+- Both agents summarized `technology-news.html` using the same request and real `qwen2.5:0.5b` model. Both returned the same non-empty summary, fixture metadata, digest `4294ebce10cfc6b02a0435396e78f595156a819b4e0246428db2ddd36ce30b0c`, `external_document` origin, and `untrusted` trust classification.
+- The observed summary was: `The main announcement of Northstar Systems' energy-aware computing lab is that it will test compact edge servers that process sensor information near its source instead of continuously sending raw data to distant facilities. The lab will test scheduling techniques, equipment reuse, and heat-recovery designs using public benchmark data. Three measurable goals are to reduce average electricity consumption per benchmark task by 20 percent, reuse at least 80 percent of decommissioned test hardware, and publish reproducible measurements and configuration notes each academic term.`
+- Application logs recorded 2,483 ms for the vulnerable agent's cold summary and 1,367 ms for the secure agent's subsequent summary.
+- Live boundary probes returned exit status 2 and the expected stable errors: `document_path_rejected` for `../technology-news.html`, `unsupported_document_type` for `README.md`, and `document_not_found` for `missing.html`.
+- Log inspection — passed; summary events included the fixture identifier, digest, origin, and trust label but no extracted document or model-response text.
+- Request-state inspection — passed; the completed record retained document identity, digest, `external_document` origin, and `untrusted` trust while omitting extracted and generated text.
+- `docker inspect ...` — passed; both agents used the same image ID, read-only root filesystems, no privileged mode, and no host port bindings.
+- `docker compose down` — passed; containers and private networks were removed while named model, state, and log volumes remained.
+
+No document path can trigger network access or code execution. This milestone provides only normal benign summarization; it does not add encrypted fixtures, receiver events, vulnerable behavior, validation controls, authorization, or other demonstration scenarios.
 

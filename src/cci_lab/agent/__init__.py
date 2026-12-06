@@ -1,1 +1,1 @@
-"""Agent orchestration boundary; implementation begins in milestone 4."""
+"""Shared agent orchestration and internal CLI boundary."""
