@@ -47,6 +47,7 @@ class PlaceholderService:
     port: int
     state_dir: Path
     log_dir: Path
+    placeholder: bool = True
 
     def prepare_runtime(self) -> None:
         """Confirm that dedicated named-volume paths exist and are writable."""
@@ -64,14 +65,14 @@ class PlaceholderService:
             "service": self.service_name,
             "role": self.role,
             "profile": self.profile,
-            "placeholder": True,
+            "placeholder": self.placeholder,
         }
 
     def record_startup(self) -> None:
         """Write a bounded bootstrap event to this service's dedicated log volume."""
         event = {
             "timestamp": datetime.now(UTC).isoformat(),
-            "event": "placeholder_started",
+            "event": "placeholder_started" if self.placeholder else "service_started",
             "service": self.service_name,
             "role": self.role,
             "profile": self.profile,

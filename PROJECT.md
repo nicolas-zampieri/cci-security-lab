@@ -87,7 +87,7 @@ The scenarios are fixed for reproducibility. Security decisions are nevertheless
 - Docker and Docker Compose
 - Ollama with one lightweight Llama or Qwen model selected during milestone 3
 - Python `cryptography`
-- Flask or FastAPI, selected during milestone 4
+- Standard-library CLI for basic agent requests; a lightweight web framework may be selected later for the interface
 - HTML, CSS, and minimal JavaScript
 - `pytest`
 - JSON structured events

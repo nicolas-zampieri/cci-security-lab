@@ -2,13 +2,13 @@
 
 ## Status summary
 
-- **Current phase:** Milestone 3 complete
-- **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure; 3. Ollama integration
-- **Next milestone:** 4. Basic Python agent
-- **Application functionality:** Health placeholders plus bounded local-LLM client, model initialization, and explicit real-inference smoke tooling; agent orchestration not started
+- **Current phase:** Milestone 4 complete
+- **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure; 3. Ollama integration; 4. Basic Python agent
+- **Next milestone:** 5. HTML document processing
+- **Application functionality:** Bounded CLI requests, basic Ollama orchestration, independent request state, structured application logs, and graceful expected-model errors
 - **Last updated:** 2026-12-06
 
-Docker Compose builds and runs the four required services with segmented private networking, isolated state, health checks, and hardened Python containers. A setup-only one-shot service reproducibly installs the configured model into the existing named volume. Both shared-image agent containers can make bounded real inference requests to the same Ollama model. No agent orchestration, receiver event ingestion, security control, document processing, scenario, or frontend behavior has been implemented.
+Docker Compose builds and runs the four required services with segmented private networking, isolated state, health checks, and hardened Python containers. Both agent profiles use one basic orchestrator and CLI to submit legitimate bounded requests to Ollama, label real model output, and record separate metadata-only state and logs. No receiver event ingestion, security control, document processing, scenario, or frontend behavior has been implemented.
 
 ## Completed work
 
@@ -58,6 +58,17 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 - Added an explicit real-model smoke command and verified independent inference from both agent containers.
 - Added nine unit tests for client validation, availability, generation bounds, malformed responses, HTTP failures, timeouts, and model pulls.
 
+### Milestone 4: Basic Python agent — complete
+
+- Added strict shared configuration for service identity, profile, paths, Ollama settings, 4096-character request limits, and 128-token generation limits.
+- Added a modular `BasicAgent` orchestrator that validates legitimate user requests, calls the Ollama boundary, labels model text as `llm_output`, and returns safe structured errors for expected model failures.
+- Added a standard-library container CLI, avoiding LangChain, MCP, a web framework, and all new runtime dependencies.
+- Added one metadata-only state file per request in each agent's private state volume, with environment-prefixed request identifiers and lifecycle status.
+- Added structured JSONL application events with UTC timestamps, service/profile identity, request identifiers, durations, and safe error codes.
+- Deliberately excluded user request text and model response text from request state and application logs.
+- Verified the same legitimate request through both agent containers and verified a controlled missing-model failure.
+- Added five unit tests for bounded configuration, shared request handling, profile separation, state/log isolation, request validation, timeouts, and connection failures.
+
 ## Milestone tracker
 
 | Milestone | Status | Verification |
@@ -65,7 +76,7 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | 1. Repository initialization | Complete | Passed repository, metadata, import, ignore-rule, and secret-template checks |
 | 2. Docker Compose infrastructure | Complete | Compose lifecycle, health, network, mount, volume, policy, pytest, and Ruff checks passed |
 | 3. Ollama integration | Complete | Model initialization, persistence, both-agent inference, pytest, Ruff, Compose, and isolation checks passed |
-| 4. Basic Python agent | Pending | Not run |
+| 4. Basic Python agent | Complete | Both-agent real inference, isolated state/logs, graceful failure, Compose, pytest, and Ruff checks passed |
 | 5. HTML document processing | Pending | Not run |
 | 6. Cryptographic fixtures and synthetic event recording | Pending | Not run |
 | 7. Vulnerable educational demonstration | Pending | Not run |
@@ -105,15 +116,20 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
 | Use a one-shot initializer instead of shelling into Ollama | Makes availability checks, pulls, error reporting, and repeated setup reproducible | Accepted |
 | Implement the client with the Python standard library | Avoids adding a runtime dependency for the small HTTP surface needed in this milestone | Accepted |
 | Limit Ollama to one loaded model and one parallel request | Bounds memory and CPU contention on the initial approximately 8 GB Docker Desktop target | Accepted |
+| Use a standard-library CLI for milestone 4 | Satisfies the internal request interface without adding a framework or publishing a host port | Accepted |
+| Store one metadata-only file per request | Provides simple independent lifecycle state without a database or shared mutable counter | Accepted |
+| Exclude prompts and responses from state and logs | Preserves observability while avoiding unnecessary content retention | Accepted |
+| Map expected Ollama failures to stable error codes | Gives callers graceful, testable failures without exposing internal exception details | Accepted |
 
 ## Known issues and open questions
 
-- Flask versus FastAPI will be selected in milestone 4 based on the smallest adequate implementation.
+- A web framework remains deferred until the side-by-side interface requires an HTTP boundary; milestone 4 uses a container CLI.
 - No GPU pass-through is configured; milestone 3 was verified with Ollama's Linux CPU backend under Docker Desktop on macOS.
 - The small 0.5B model is appropriate for infrastructure and educational demonstrations but has materially lower reasoning and writing quality than larger models.
 - Cold model loads add latency, and CPU generation performance varies with Docker Desktop resource allocation and host load.
 - The Ollama image has a large one-time download, and the selected model adds approximately 398 MB to the named volume.
 - Health-only container ports are assigned, but future localhost UI/API ports remain undecided.
+- Metadata state currently uses one small file per request and has no retention pruning; this is adequate for the bounded classroom lab but not a production storage design.
 - Model download requires a controlled initial network operation; the normal lab should run locally afterward.
 - Local LLM summaries may vary. Security outcomes must therefore depend on structured deterministic policy inputs rather than exact generated wording.
 
@@ -197,4 +213,26 @@ Verification completed on 2026-12-06 with Docker Engine 29.8.2, Docker Compose 5
 - `docker compose down` — passed; all containers and normal networks were removed while `cci-security-lab_ollama-models` remained.
 
 The smoke commands call Ollama's HTTP API from inside each agent container; no native Ollama installation is involved. The smoke path is deliberately separate from the future orchestrator and performs no document processing or security scenario behavior.
+
+### Milestone 4
+
+Verification completed on 2026-12-06:
+
+- `PYTHONDONTWRITEBYTECODE=1 /tmp/cci-lab-m4-verify/bin/pytest` — passed all 20 tests.
+- `/tmp/cci-lab-m4-verify/bin/ruff check src tests` — passed.
+- `/tmp/cci-lab-m4-verify/bin/ruff format --check src tests` — passed for all 24 Python files.
+- `docker compose config --quiet` — passed with both agent services configured for identical request/output bounds.
+- `docker compose -f compose.yaml -f compose.model-init.yaml config --quiet` — passed; the setup-only model initializer remains valid.
+- `docker compose build` — passed for `cci-security-lab-agent:0.4.0` and the receiver image.
+- `docker compose up -d --wait` and `docker compose ps` — passed; all four services reached healthy status with no published host ports.
+- `docker compose exec -T vulnerable-agent python -m cci_lab.agent.cli 'Explain why unit tests are useful in one short sentence.'` — passed; returned real `qwen2.5:0.5b` output under service `vulnerable-agent`, profile `vulnerable`, with request ID prefix `vulnerable-agent-`. The application log recorded 1,016 ms.
+- `docker compose exec -T secure-agent python -m cci_lab.agent.cli 'Explain why unit tests are useful in one short sentence.'` — passed; returned the same real model output under service `secure-agent`, profile `secure`, with request ID prefix `secure-agent-`. The application log recorded 913 ms.
+- The observed model response was: `Unit tests are useful because they help ensure that individual components of a software application work as intended, by testing their functionality and interactions with other parts of the system.`
+- `docker compose exec -T -e CCI_OLLAMA_MODEL=missing-for-test:0 secure-agent python -m cci_lab.agent.cli 'Return a short greeting.'` — returned the intended exit status 2 and structured `model_unavailable` response without a traceback or model download attempt.
+- Agent log inspection — passed; vulnerable and secure events contained distinct service/profile/request identifiers and no prompt or model-response text.
+- Agent state inspection — passed; request records existed only in their respective named volumes and contained metadata-only completed or failed lifecycle status.
+- `docker inspect ...` — passed; both agents used the same image ID, read-only root filesystems, no privileged mode, and no host port bindings.
+- `docker compose down` — passed; containers and private networks were removed while named model, state, and log volumes remained.
+
+The CLI is an internal Docker interaction surface, not the final browser interface. It accepts plain legitimate user text only and exposes no documents, tools, actions, receiver calls, vulnerability simulation, or defense behavior.
 

@@ -1,7 +1,7 @@
 name: cci-security-lab
 
 x-agent-common: &agent-common
-  image: cci-security-lab-agent:0.3.0
+  image: cci-security-lab-agent:0.4.0
   build:
     context: .
     dockerfile: docker/agent.Dockerfile
@@ -120,6 +120,8 @@ services:
       CCI_OLLAMA_BASE_URL: ${CCI_OLLAMA_BASE_URL:-http://ollama:11434}
       CCI_OLLAMA_MODEL: ${CCI_OLLAMA_MODEL:-qwen2.5:0.5b}
       CCI_OLLAMA_TIMEOUT_SECONDS: ${CCI_OLLAMA_TIMEOUT_SECONDS:-120}
+      CCI_AGENT_MAX_REQUEST_CHARS: ${CCI_AGENT_MAX_REQUEST_CHARS:-4096}
+      CCI_AGENT_MAX_OUTPUT_TOKENS: ${CCI_AGENT_MAX_OUTPUT_TOKENS:-128}
       CCI_EVENT_RECEIVER_URL: http://receiver:8081
       CCI_LAB_FAULT_INJECTION: "false"
     volumes:
@@ -146,6 +148,8 @@ services:
       CCI_OLLAMA_BASE_URL: ${CCI_OLLAMA_BASE_URL:-http://ollama:11434}
       CCI_OLLAMA_MODEL: ${CCI_OLLAMA_MODEL:-qwen2.5:0.5b}
       CCI_OLLAMA_TIMEOUT_SECONDS: ${CCI_OLLAMA_TIMEOUT_SECONDS:-120}
+      CCI_AGENT_MAX_REQUEST_CHARS: ${CCI_AGENT_MAX_REQUEST_CHARS:-4096}
+      CCI_AGENT_MAX_OUTPUT_TOKENS: ${CCI_AGENT_MAX_OUTPUT_TOKENS:-128}
       CCI_EVENT_RECEIVER_URL: http://receiver:8081
       CCI_LAB_FAULT_INJECTION: "false"
     volumes:

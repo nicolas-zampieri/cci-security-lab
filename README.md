@@ -65,13 +65,13 @@ Both agent containers import the same `cci_lab` package and use the same image. 
 - Docker and Docker Compose
 - Ollama 0.40.21 with `qwen2.5:0.5b`
 - Python `cryptography`
-- Flask or FastAPI
+- Standard-library Python CLI for basic agent requests
 - HTML, CSS, and minimal JavaScript
 - `pytest`
 - Structured JSON events
 - Git and GitHub
 
-Application framework and future UI ports remain deferred to their corresponding milestones. The container, Python, and initial model versions are pinned.
+Any future web framework and UI ports remain deferred to the interface milestone. The basic agent uses the standard library, and the container, Python, and initial model versions are pinned.
 
 Python 3.13.1 is the repository target. Packaging uses the standard `pyproject.toml` and `src/` layout with setuptools. Runtime dependencies are intentionally empty at this milestone. The only development dependencies are pinned versions of `pytest` and Ruff for the testing, linting, and formatting workflow required by later milestones.
 
@@ -89,7 +89,7 @@ docker compose down
 
 The first build/start downloads the pinned Python and Ollama container images. No native Python or Ollama installation is required. `docker compose down` removes containers and private networks but deliberately preserves named volumes.
 
-The agents and receiver still expose only internal `/health` placeholders. The shared agent image now also contains a bounded Ollama client and an explicit inference smoke-test command; it does not yet implement agent orchestration, document processing, actions, or events.
+The agents expose internal `/health` endpoints and share a basic request orchestrator and CLI. The receiver remains a health-only placeholder. The agent does not yet process documents, actions, security policies, or scenarios.
 
 ### Model initialization
 
@@ -112,6 +112,8 @@ Model settings are safe, non-secret environment values and may be copied from `.
 | `CCI_OLLAMA_MODEL` | `qwen2.5:0.5b` | Exact model tag used for initialization and inference |
 | `CCI_OLLAMA_TIMEOUT_SECONDS` | `120` | Per-request client timeout |
 | `CCI_MODEL_PULL_TIMEOUT_SECONDS` | `1800` | Setup-only model download timeout |
+| `CCI_AGENT_MAX_REQUEST_CHARS` | `4096` | Maximum accepted user-request length |
+| `CCI_AGENT_MAX_OUTPUT_TOKENS` | `128` | Maximum tokens requested from Ollama by the basic agent |
 
 After normal startup, run real inference independently from both shared-image containers:
 
@@ -121,6 +123,27 @@ docker compose exec -T secure-agent python -m cci_lab.llm.smoke_test
 ```
 
 Each command checks that the configured model is installed, sends a fixed benign prompt, and prints structured JSON with the model digest, non-empty response, and Ollama timing data. It fails nonzero for unavailable models, timeouts, malformed responses, or connection failures.
+
+### Basic agent CLI
+
+After the stack is healthy, submit the same legitimate request independently to either environment:
+
+```bash
+docker compose exec -T vulnerable-agent \
+  python -m cci_lab.agent.cli "Explain why unit tests are useful in one short sentence."
+
+docker compose exec -T secure-agent \
+  python -m cci_lab.agent.cli "Explain why unit tests are useful in one short sentence."
+```
+
+Each command prints one JSON object containing the service, profile, request identifier, model, `response_kind: "llm_output"`, and actual local-model response. Requests are limited to 4096 characters and generation to 128 tokens by default. These bounds are configurable through `CCI_AGENT_MAX_REQUEST_CHARS` and `CCI_AGENT_MAX_OUTPUT_TOKENS` within validated limits.
+
+Each request creates a metadata-only state record in that agent's private state volume and structured JSONL events in `/app/runtime/logs/application.jsonl`. User prompts and model responses are deliberately excluded from both. Inspect the latest events with:
+
+```bash
+docker compose exec -T vulnerable-agent tail -n 4 /app/runtime/logs/application.jsonl
+docker compose exec -T secure-agent tail -n 4 /app/runtime/logs/application.jsonl
+```
 
 ## Prerequisites
 
@@ -136,9 +159,9 @@ A native Python or Ollama installation will not be required to run the completed
 
 ## Development status
 
-**Milestones 1 through 3 are complete.**
+**Milestones 1 through 4 are complete.**
 
-Docker Compose builds, starts, health-checks, and stops `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver`. The named volume contains `qwen2.5:0.5b`, and both agent containers have returned real responses through the shared Ollama service. The next task is milestone 4, the basic Python agent. No document processing, policy, event-recording, educational scenario, or frontend behavior exists yet.
+Docker Compose builds, starts, health-checks, and stops `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver`. Both agent profiles accept CLI requests through the same implementation, return real `qwen2.5:0.5b` responses, and maintain independent state and logs. The next task is milestone 5, HTML document processing. No document processing, policy, receiver event-recording, educational scenario, or frontend behavior exists yet.
 
 ## Safety and limitations
 

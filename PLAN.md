@@ -52,10 +52,10 @@
 
 ## 4. Basic Python agent
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 5–7 hours
 - **Dependencies:** Milestone 3
-- **Objectives:** Select Flask or FastAPI, create the typed configuration and shared application factory, add bounded health/scenario API foundations, implement the basic orchestration path, and establish structured JSON logging.
+- **Objectives:** Select the smallest adequate request interface, create typed configuration and shared application wiring, retain bounded health behavior, implement the basic orchestration path, and establish structured JSON logging.
 - **Acceptance criteria:**
   - One image/codebase runs under both agent configurations.
   - Configuration validation rejects unknown or unsafe values.
