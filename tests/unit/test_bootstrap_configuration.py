@@ -27,6 +27,12 @@ def agent_environment(service_name: str, profile: str) -> dict[str, str]:
         "CCI_DOCUMENT_MAX_BYTES": "131072",
         "CCI_DOCUMENT_MAX_TEXT_CHARS": "10000",
         "CCI_EVENT_RECEIVER_URL": "http://receiver:8081",
+        "CCI_PRE_EXECUTION_VALIDATION_ENABLED": (
+            "true" if service_name == "secure-agent" else "false"
+        ),
+        "CCI_CAPABILITY_AUTHORIZATION_ENABLED": (
+            "true" if service_name == "secure-agent" else "false"
+        ),
         "CCI_LAB_FAULT_INJECTION": "false",
     }
 
@@ -43,6 +49,10 @@ class AgentConfigTests(TestCase):
         self.assertEqual(vulnerable.max_request_chars, 4096)
         self.assertEqual(secure.max_output_tokens, 128)
         self.assertEqual(secure.max_document_bytes, 131072)
+        self.assertFalse(vulnerable.pre_execution_validation_enabled)
+        self.assertFalse(vulnerable.capability_authorization_enabled)
+        self.assertTrue(secure.pre_execution_validation_enabled)
+        self.assertTrue(secure.capability_authorization_enabled)
 
     def test_rejects_profile_and_service_mismatch(self) -> None:
         with self.assertRaises(ConfigurationError):
@@ -55,10 +65,44 @@ class AgentConfigTests(TestCase):
         with self.assertRaises(ConfigurationError):
             AgentConfig.from_environment(environment)
 
-    def test_rejects_fault_injection_in_placeholder(self) -> None:
-        environment = agent_environment("vulnerable-agent", "vulnerable")
-        environment["CCI_LAB_FAULT_INJECTION"] = "true"
+    def test_accepts_all_four_reviewed_security_control_configurations(self) -> None:
+        for validation, authorization, fault_injection in (
+            (False, False, False),
+            (True, False, False),
+            (False, True, True),
+            (True, True, False),
+        ):
+            with self.subTest(
+                validation=validation,
+                authorization=authorization,
+                fault_injection=fault_injection,
+            ):
+                environment = agent_environment("secure-agent", "secure")
+                environment["CCI_PRE_EXECUTION_VALIDATION_ENABLED"] = str(validation).lower()
+                environment["CCI_CAPABILITY_AUTHORIZATION_ENABLED"] = str(authorization).lower()
+                environment["CCI_LAB_FAULT_INJECTION"] = str(fault_injection).lower()
 
+                config = AgentConfig.from_environment(environment)
+
+                self.assertEqual(config.pre_execution_validation_enabled, validation)
+                self.assertEqual(config.capability_authorization_enabled, authorization)
+                self.assertEqual(config.lab_fault_injection, fault_injection)
+
+    def test_rejects_implicit_or_misconfigured_fault_injection(self) -> None:
+        environment = agent_environment("secure-agent", "secure")
+        environment["CCI_PRE_EXECUTION_VALIDATION_ENABLED"] = "false"
+        environment["CCI_CAPABILITY_AUTHORIZATION_ENABLED"] = "true"
+        with self.assertRaises(ConfigurationError):
+            AgentConfig.from_environment(environment)
+
+        environment["CCI_LAB_FAULT_INJECTION"] = "true"
+        environment["CCI_PRE_EXECUTION_VALIDATION_ENABLED"] = "true"
+        with self.assertRaises(ConfigurationError):
+            AgentConfig.from_environment(environment)
+
+    def test_rejects_non_boolean_security_flags(self) -> None:
+        environment = agent_environment("secure-agent", "secure")
+        environment["CCI_CAPABILITY_AUTHORIZATION_ENABLED"] = "yes"
         with self.assertRaises(ConfigurationError):
             AgentConfig.from_environment(environment)
 
@@ -91,10 +135,12 @@ class ReceiverBootstrapConfigTests(TestCase):
                 "CCI_PORT": "8081",
                 "CCI_STATE_DIR": "/app/runtime/state",
                 "CCI_LOG_DIR": "/app/runtime/logs",
+                "CCI_RECEIVER_MAX_BODY_BYTES": "2048",
             }
         )
 
-        self.assertEqual(config.service.role, "receiver-placeholder")
+        self.assertEqual(config.service.role, "security-event-recorder")
+        self.assertEqual(config.max_body_bytes, 2048)
 
     def test_rejects_agent_settings(self) -> None:
         with self.assertRaises(ConfigurationError):
@@ -105,6 +151,7 @@ class ReceiverBootstrapConfigTests(TestCase):
                     "CCI_PORT": "8081",
                     "CCI_STATE_DIR": "/app/runtime/state",
                     "CCI_LOG_DIR": "/app/runtime/logs",
+                    "CCI_RECEIVER_MAX_BODY_BYTES": "2048",
                     "CCI_SECURITY_PROFILE": "secure",
                 }
             )

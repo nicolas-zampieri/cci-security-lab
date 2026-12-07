@@ -6,6 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY requirements.txt /app/requirements.txt
+
+RUN pip install --no-cache-dir --disable-pip-version-check -r /app/requirements.txt
+
 RUN groupadd --gid 10001 ccilab \
     && useradd --uid 10001 --gid ccilab --no-create-home --shell /usr/sbin/nologin ccilab \
     && mkdir -p /app/src /app/runtime/state /app/runtime/logs /app/fixtures \
@@ -13,6 +17,7 @@ RUN groupadd --gid 10001 ccilab \
 
 COPY --chown=ccilab:ccilab src/cci_lab /app/src/cci_lab
 COPY --chown=ccilab:ccilab src/lab_bootstrap /app/src/lab_bootstrap
+COPY --chown=ccilab:ccilab src/lab_events /app/src/lab_events
 
 USER 10001:10001
 

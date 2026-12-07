@@ -103,6 +103,10 @@ class HtmlDocumentLoaderTests(TestCase):
             "technology-news.html",
             "sample-invoice.html",
             "community-garden-guide.html",
+            "normal-document.html",
+            "encrypted-sample.html",
+            "instruction-like-sample.html",
+            "cci-trust-boundary-simulation.html",
         ):
             with self.subTest(fixture=fixture_id):
                 document = loader.load(fixture_id)

@@ -1,1 +1,1 @@
-"""Predetermined educational scenario definitions and simulation boundary."""
+"""Predetermined educational scenario definitions and shared orchestration."""

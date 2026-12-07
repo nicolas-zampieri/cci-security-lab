@@ -71,6 +71,9 @@ def make_config(root: Path, service: str, profile: str, *, max_chars: int = 4096
         max_document_bytes=131_072,
         max_document_text_chars=10_000,
         receiver_url="http://receiver:8081",
+        pre_execution_validation_enabled=profile == "secure",
+        capability_authorization_enabled=profile == "secure",
+        lab_fault_injection=False,
     )
 
 

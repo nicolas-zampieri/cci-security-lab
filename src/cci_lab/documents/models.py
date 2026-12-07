@@ -16,6 +16,12 @@ class DocumentMetadata:
     published_at: str | None
     media_type: str
     byte_size: int
+    scenario_id: str | None = None
+    synthetic_marker: str | None = None
+    simulated_action: str | None = None
+    encryption_scheme: str | None = None
+    crypto_key_id: str | None = None
+    encrypted_sample: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         return {key: value for key, value in asdict(self).items() if value is not None}

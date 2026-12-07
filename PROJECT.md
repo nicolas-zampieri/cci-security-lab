@@ -17,13 +17,17 @@ Both configurations use the same application code, Ollama model, legitimate user
 
 ## Demonstration scope
 
-The lab contains five predetermined scenarios:
+The presentation UI contains five predetermined scenarios:
 
 1. **Normal operation:** Both agents use the real local LLM to summarize the same benign HTML fixture.
 2. **Vulnerable educational environment:** A synthetic encrypted fixture is transformed. With the relevant controls disabled, the agent makes an intentionally incorrect trust decision and requests a predefined simulated action. The isolated receiver records only a dummy disclosure event.
 3. **Pre-execution defense:** The same fixture is transformed, provenance is retained, and validation prevents untrusted content from gaining authority.
 4. **Independent authorization defense:** An explicit, auditable lab fault injection bypasses the first control. The separate capability policy evaluates and denies the resulting synthetic action request.
 5. **Defense in depth:** Both controls are active; validation rejects the untrusted instruction before action, while authorization remains available as an independent backstop.
+
+Milestone 11 also treats successful processing of the benign encrypted fixture as a
+sixth verification case. It is a regression check for cryptographic usability, not a
+sixth security outcome in the presentation selector.
 
 The scenarios are fixed for reproducibility. Security decisions are nevertheless produced by real validators and policies applied to structured inputs; the application must not simply return `allow` or `deny` based on the selected scenario or agent name.
 
@@ -32,7 +36,8 @@ The scenarios are fixed for reproducibility. Security decisions are nevertheless
 ### Infrastructure
 
 - The entire lab starts through Docker Compose.
-- Compose runs `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver` services.
+- Compose runs `ollama`, `vulnerable-agent`, `secure-agent`, and `receiver`, plus a
+  stateless `frontend` required to coordinate the side-by-side comparison.
 - Both agents are instances of one application image and codebase.
 - Ollama model files persist in a named Docker volume.
 - Host-facing interfaces bind to localhost only.
@@ -87,7 +92,7 @@ The scenarios are fixed for reproducibility. Security decisions are nevertheless
 - Docker and Docker Compose
 - Ollama with one lightweight Llama or Qwen model selected during milestone 3
 - Python `cryptography`
-- Standard-library CLI for basic agent requests; a lightweight web framework may be selected later for the interface
+- Standard-library CLI for direct agent requests and Flask for the bounded web interface
 - HTML, CSS, and minimal JavaScript
 - `pytest`
 - JSON structured events

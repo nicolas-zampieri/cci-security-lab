@@ -1,7 +1,7 @@
 name: cci-security-lab
 
 x-agent-common: &agent-common
-  image: cci-security-lab-agent:0.5.0
+  image: cci-security-lab-agent:0.10.0
   build:
     context: .
     dockerfile: docker/agent.Dockerfile
@@ -69,7 +69,7 @@ services:
       - secure-model
 
   receiver:
-    image: cci-security-lab-receiver:0.2.0
+    image: cci-security-lab-receiver:0.9.0
     build:
       context: .
       dockerfile: docker/receiver.Dockerfile
@@ -90,6 +90,7 @@ services:
       CCI_PORT: "8081"
       CCI_STATE_DIR: /app/runtime/state
       CCI_LOG_DIR: /app/runtime/logs
+      CCI_RECEIVER_MAX_BODY_BYTES: ${CCI_RECEIVER_MAX_BODY_BYTES:-2048}
     healthcheck:
       test:
         - CMD
@@ -126,6 +127,8 @@ services:
       CCI_DOCUMENT_MAX_BYTES: ${CCI_DOCUMENT_MAX_BYTES:-131072}
       CCI_DOCUMENT_MAX_TEXT_CHARS: ${CCI_DOCUMENT_MAX_TEXT_CHARS:-10000}
       CCI_EVENT_RECEIVER_URL: http://receiver:8081
+      CCI_PRE_EXECUTION_VALIDATION_ENABLED: "false"
+      CCI_CAPABILITY_AUTHORIZATION_ENABLED: "false"
       CCI_LAB_FAULT_INJECTION: "false"
     volumes:
       - type: bind
@@ -137,6 +140,7 @@ services:
     networks:
       - vulnerable-model
       - vulnerable-receiver
+      - vulnerable-ui
 
   secure-agent:
     <<: *agent-common
@@ -157,6 +161,8 @@ services:
       CCI_DOCUMENT_MAX_BYTES: ${CCI_DOCUMENT_MAX_BYTES:-131072}
       CCI_DOCUMENT_MAX_TEXT_CHARS: ${CCI_DOCUMENT_MAX_TEXT_CHARS:-10000}
       CCI_EVENT_RECEIVER_URL: http://receiver:8081
+      CCI_PRE_EXECUTION_VALIDATION_ENABLED: "true"
+      CCI_CAPABILITY_AUTHORIZATION_ENABLED: "true"
       CCI_LAB_FAULT_INJECTION: "false"
     volumes:
       - type: bind
@@ -168,8 +174,62 @@ services:
     networks:
       - secure-model
       - secure-receiver
+      - secure-ui
+
+  frontend:
+    image: cci-security-lab-agent:0.10.0
+    build:
+      context: .
+      dockerfile: docker/agent.Dockerfile
+    command: ["python", "-m", "cci_lab.web.frontend"]
+    init: true
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:8000:8000"
+    expose:
+      - "8000"
+    environment:
+      CCI_FRONTEND_HOST: 0.0.0.0
+      CCI_FRONTEND_PORT: "8000"
+      HTTP_PROXY: http://127.0.0.1:9
+      HTTPS_PROXY: http://127.0.0.1:9
+      ALL_PROXY: http://127.0.0.1:9
+      NO_PROXY: vulnerable-agent,secure-agent,127.0.0.1,localhost
+      http_proxy: http://127.0.0.1:9
+      https_proxy: http://127.0.0.1:9
+      all_proxy: http://127.0.0.1:9
+      no_proxy: vulnerable-agent,secure-agent,127.0.0.1,localhost
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      vulnerable-agent:
+        condition: service_healthy
+      secure-agent:
+        condition: service_healthy
+    networks:
+      - presentation-host
+      - vulnerable-ui
+      - secure-ui
 
 networks:
+  # Single-member bridge required for Docker Desktop loopback port publishing.
+  # The dashboard has only fixed internal agent destinations and no URL input.
+  presentation-host:
   vulnerable-model:
     internal: true
   secure-model:
@@ -177,6 +237,10 @@ networks:
   vulnerable-receiver:
     internal: true
   secure-receiver:
+    internal: true
+  vulnerable-ui:
+    internal: true
+  secure-ui:
     internal: true
 
 volumes:

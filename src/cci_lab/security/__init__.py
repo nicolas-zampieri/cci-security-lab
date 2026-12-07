@@ -1,1 +1,1 @@
-"""Provenance, validation, authorization, and containment boundary."""
+"""Independent provenance-validation and capability-authorization boundaries."""

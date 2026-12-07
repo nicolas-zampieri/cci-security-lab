@@ -13,6 +13,7 @@ RUN groupadd --gid 10001 ccilab \
 
 COPY --chown=ccilab:ccilab src/event_receiver /app/src/event_receiver
 COPY --chown=ccilab:ccilab src/lab_bootstrap /app/src/lab_bootstrap
+COPY --chown=ccilab:ccilab src/lab_events /app/src/lab_events
 
 USER 10001:10001
 

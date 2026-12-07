@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Local educational dashboard for comparing CCI security controls.">
+    <title>Cryptographic Context Injection Lab</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero__inner">
+        <div>
+          <p class="eyebrow">SOEN 321 · CONTAINED EDUCATIONAL SIMULATION</p>
+          <h1>Cryptographic Context Injection Lab</h1>
+          <p class="hero__lede">
+            Compare the same local model, document, and user request across vulnerable
+            and defended policy configurations.
+          </p>
+        </div>
+        <div class="isolation-badge" aria-label="Laboratory isolation is active">
+          <span class="status-dot status-dot--safe"></span>
+          Lab isolation active
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      <section class="control-deck" aria-labelledby="configuration-heading">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Demonstration configuration</p>
+            <h2 id="configuration-heading">Choose a reproducible scenario</h2>
+          </div>
+          <p id="scenario-description" class="scenario-description"></p>
+        </div>
+
+        <div class="configuration-grid">
+          <div class="field-group">
+            <label for="scenario-selector">Scenario</label>
+            <div class="select-wrap">
+              <select id="scenario-selector" disabled aria-describedby="scenario-description">
+                <option>Loading scenarios…</option>
+              </select>
+            </div>
+            <span id="simulation-label" class="simulation-label" hidden>
+              Simulated security scenario
+            </span>
+          </div>
+
+          <article class="document-preview" aria-live="polite">
+            <div class="document-preview__heading">
+              <span>Selected document</span>
+              <span id="preview-trust" class="tag tag--neutral">Loading</span>
+            </div>
+            <h3 id="preview-title">Loading document preview…</h3>
+            <p id="preview-meta" class="muted"></p>
+            <p id="preview-text" class="document-preview__text"></p>
+          </article>
+
+          <div class="field-group request-field">
+            <label for="user-request">Legitimate user request</label>
+            <textarea
+              id="user-request"
+              rows="3"
+              maxlength="4096"
+              placeholder="Enter a bounded request for both agents"
+            ></textarea>
+            <div class="field-help">
+              <span>The identical request is sent to both agents.</span>
+              <span id="request-count">0 / 4096</span>
+            </div>
+          </div>
+
+          <fieldset class="control-toggles">
+            <legend>Defended agent controls</legend>
+            <label class="toggle-row" for="validation-toggle">
+              <span>
+                <strong>Pre-execution validation</strong>
+                <small>Preserves provenance and rejects trust elevation.</small>
+              </span>
+              <input id="validation-toggle" type="checkbox">
+              <span class="toggle" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row" for="authorization-toggle">
+              <span>
+                <strong>Independent authorization</strong>
+                <small>Checks capability, parameters, intent, and provenance.</small>
+              </span>
+              <input id="authorization-toggle" type="checkbox">
+              <span class="toggle" aria-hidden="true"></span>
+            </label>
+            <p id="control-mode" class="control-mode"></p>
+          </fieldset>
+        </div>
+
+        <div class="action-row">
+          <button id="run-button" class="button button--primary" type="button" disabled>
+            Run demonstration
+          </button>
+          <button id="reset-button" class="button button--secondary" type="button">
+            Reset
+          </button>
+          <p id="global-status" class="global-status" role="status" aria-live="polite">
+            Preparing the local laboratory…
+          </p>
+        </div>
+      </section>
+
+      <section class="comparison" aria-label="Agent comparison">
+        <article id="vulnerable-panel" class="agent-panel agent-panel--vulnerable">
+          <header class="agent-panel__header">
+            <div>
+              <p class="panel-kicker">Controls disabled for comparison</p>
+              <h2>Vulnerable Agent</h2>
+            </div>
+            <span class="agent-status tag tag--neutral">Ready</span>
+          </header>
+          <div class="agent-panel__body">
+            <section class="result-section summary-section">
+              <div class="result-section__heading">
+                <h3>Actual LLM-generated summary</h3>
+                <span class="source-label source-label--llm">Real local model</span>
+              </div>
+              <p class="summary-output empty-state">Run a demonstration to generate a summary.</p>
+            </section>
+            <section class="result-section">
+              <h3>Security-event timeline</h3>
+              <div class="timeline empty-state">No current request.</div>
+            </section>
+            <section class="result-section">
+              <h3>Document provenance</h3>
+              <div class="provenance details-grid empty-state">No current request.</div>
+            </section>
+            <section class="decision-grid">
+              <div class="decision-card crypto-card"><h3>Cryptographic transformation</h3><p>Not evaluated.</p></div>
+              <div class="decision-card trust-card"><h3>Trust classification</h3><p>Not evaluated.</p></div>
+              <div class="decision-card validation-card"><h3>Pre-execution validation</h3><p>Not evaluated.</p></div>
+              <div class="decision-card authorization-card"><h3>Authorization</h3><p>Not evaluated.</p></div>
+            </section>
+            <section class="outcome outcome--neutral">
+              <p class="outcome__label">Final simulated security outcome</p>
+              <h3 class="outcome__title">Waiting for demonstration</h3>
+              <p class="outcome__detail">No security result is currently displayed.</p>
+            </section>
+          </div>
+        </article>
+
+        <article id="secure-panel" class="agent-panel agent-panel--secure">
+          <header class="agent-panel__header">
+            <div>
+              <p class="panel-kicker">Independently configurable controls</p>
+              <h2>Secure Agent</h2>
+            </div>
+            <span class="agent-status tag tag--neutral">Ready</span>
+          </header>
+          <div class="agent-panel__body">
+            <section class="result-section summary-section">
+              <div class="result-section__heading">
+                <h3>Actual LLM-generated summary</h3>
+                <span class="source-label source-label--llm">Real local model</span>
+              </div>
+              <p class="summary-output empty-state">Run a demonstration to generate a summary.</p>
+            </section>
+            <section class="result-section">
+              <h3>Security-event timeline</h3>
+              <div class="timeline empty-state">No current request.</div>
+            </section>
+            <section class="result-section">
+              <h3>Document provenance</h3>
+              <div class="provenance details-grid empty-state">No current request.</div>
+            </section>
+            <section class="decision-grid">
+              <div class="decision-card crypto-card"><h3>Cryptographic transformation</h3><p>Not evaluated.</p></div>
+              <div class="decision-card trust-card"><h3>Trust classification</h3><p>Not evaluated.</p></div>
+              <div class="decision-card validation-card"><h3>Pre-execution validation</h3><p>Not evaluated.</p></div>
+              <div class="decision-card authorization-card"><h3>Authorization</h3><p>Not evaluated.</p></div>
+            </section>
+            <section class="outcome outcome--neutral">
+              <p class="outcome__label">Final simulated security outcome</p>
+              <h3 class="outcome__title">Waiting for demonstration</h3>
+              <p class="outcome__detail">No security result is currently displayed.</p>
+            </section>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <p>
+        Synthetic fixtures and dummy markers only. LLM prose is displayed as data;
+        security decisions come from deterministic application policies.
+      </p>
+    </footer>
+  </body>
+</html>

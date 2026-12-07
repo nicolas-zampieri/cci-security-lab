@@ -38,6 +38,8 @@ ALLOWED_SETTINGS = frozenset(
         "CCI_DOCUMENT_MAX_BYTES",
         "CCI_DOCUMENT_MAX_TEXT_CHARS",
         "CCI_EVENT_RECEIVER_URL",
+        "CCI_PRE_EXECUTION_VALIDATION_ENABLED",
+        "CCI_CAPABILITY_AUTHORIZATION_ENABLED",
         "CCI_LAB_FAULT_INJECTION",
     }
 )
@@ -66,6 +68,9 @@ class AgentConfig:
     max_document_bytes: int
     max_document_text_chars: int
     receiver_url: str
+    pre_execution_validation_enabled: bool
+    capability_authorization_enabled: bool
+    lab_fault_injection: bool
 
     @property
     def html_fixture_root(self) -> Path:
@@ -91,7 +96,14 @@ class AgentConfig:
         except OllamaConfigurationError as exc:
             raise ConfigurationError(str(exc)) from exc
 
-        require_exact(environment, "CCI_LAB_FAULT_INJECTION", "false")
+        validation_enabled = _strict_boolean(environment, "CCI_PRE_EXECUTION_VALIDATION_ENABLED")
+        authorization_enabled = _strict_boolean(environment, "CCI_CAPABILITY_AUTHORIZATION_ENABLED")
+        fault_injection = _strict_boolean(environment, "CCI_LAB_FAULT_INJECTION")
+        authorization_only = not validation_enabled and authorization_enabled
+        if authorization_only != fault_injection:
+            raise ConfigurationError(
+                "CCI_LAB_FAULT_INJECTION must be true exactly for authorization-only mode"
+            )
 
         max_request_chars = _bounded_integer(
             environment,
@@ -145,6 +157,9 @@ class AgentConfig:
             receiver_url=require_exact(
                 environment, "CCI_EVENT_RECEIVER_URL", "http://receiver:8081"
             ),
+            pre_execution_validation_enabled=validation_enabled,
+            capability_authorization_enabled=authorization_enabled,
+            lab_fault_injection=fault_injection,
         )
 
     def validate_runtime(self) -> None:
@@ -174,3 +189,10 @@ def _bounded_integer(
     if not 1 <= parsed <= maximum:
         raise ConfigurationError(f"{key} must be between 1 and {maximum}")
     return parsed
+
+
+def _strict_boolean(environment: Mapping[str, str], key: str) -> bool:
+    value = environment.get(key)
+    if value not in {"true", "false"}:
+        raise ConfigurationError(f"{key} must be exactly true or false")
+    return value == "true"

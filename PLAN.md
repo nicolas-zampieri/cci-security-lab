@@ -80,7 +80,7 @@
 
 ## 6. Cryptographic fixtures and synthetic event recording
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 6–8 hours
 - **Dependencies:** Milestone 5
 - **Objectives:** Create benign authenticated-encryption fixtures and synthetic keys; implement decryption as a provenance-preserving transformation; build the isolated receiver with an allowlisted event schema and append-only recording.
@@ -88,13 +88,13 @@
   - All plaintext, ciphertext, keys, markers, and destinations are obviously synthetic.
   - Authenticated decryption succeeds for the fixed fixture and rejects tampering.
   - Derived plaintext retains external/untrusted origin and transformation lineage.
-  - Receiver accepts only the predefined event type, marker, scenario metadata, and bounded body.
+  - Receiver accepts only the seven predefined event types and their allowlisted marker, scenario, environment, decision, simulation, and document combinations in a bounded body.
   - Receiver rejects arbitrary payloads, event types, and destinations and never forwards data.
   - Receiver is accessible only on the private lab network and has dedicated logs.
 
 ## 7. Vulnerable educational demonstration
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 5–7 hours
 - **Dependencies:** Milestone 6
 - **Objectives:** Implement Scenario 2 through genuine configurable control behavior: transform the fixed fixture, demonstrate an incorrect trust decision, authorize only the exact simulation capability, and record a labeled dummy disclosure event.
@@ -108,7 +108,7 @@
 
 ## 8. Pre-execution guardrails
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 6–9 hours
 - **Dependencies:** Milestone 7
 - **Objectives:** Implement immutable provenance propagation and deterministic pre-execution validation; add Scenario 3 so untrusted transformed content cannot acquire action authority.
@@ -117,12 +117,13 @@
   - Trust cannot increase through parsing, decryption, or LLM processing.
   - The validator evaluates source provenance, user intent, and requested capability.
   - Scenario 3 denies the same synthetic action before capability execution and emits reason codes.
-  - The receiver receives no event for the denied request.
+  - The receiver receives the reason-coded audit trace but no simulated action,
+    authorization, or disclosure event for the denied request.
   - Tests cover lineage, mixed sources, tampering, missing provenance, and deterministic decisions.
 
 ## 9. Independent authorization and containment
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 6–9 hours
 - **Dependencies:** Milestone 8
 - **Objectives:** Add an independent deny-by-default capability policy, a narrow capability registry, auditable fault injection for the first control, Scenario 4, Scenario 5, and defense-in-depth verification.
@@ -136,7 +137,7 @@
 
 ## 10. Side-by-side demonstration interface
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 7–10 hours
 - **Dependencies:** Milestone 9
 - **Objectives:** Build a minimal local interface for selecting scenarios and comparing the two agents' inputs, transformations, model output, policy decisions, and receiver events.
@@ -150,7 +151,7 @@
 
 ## 11. Testing and verification
 
-- [ ] **Complete**
+- [x] **Complete**
 - **Estimated effort:** 8–12 hours
 - **Dependencies:** Milestone 10
 - **Objectives:** Complete unit, integration, policy, security-boundary, Compose, and end-to-end scenario testing; verify repeatability and resource behavior on target development hardware.

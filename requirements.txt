@@ -1,3 +1,6 @@
-# Runtime dependencies are intentionally empty for milestone 1.
-# Add only milestone-approved, pinned dependencies as functionality is introduced.
+# Authenticated benign cryptographic fixture transformations.
+cryptography==51.0.1
+
+# Lightweight presentation dashboard and bounded internal agent APIs.
+Flask==3.1.3
 

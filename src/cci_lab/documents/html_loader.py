@@ -97,6 +97,12 @@ class HtmlDocumentLoader:
             or parser.metadata.get("date"),
             media_type="text/html",
             byte_size=len(raw),
+            scenario_id=parser.metadata.get("cci-lab-scenario-id"),
+            synthetic_marker=parser.metadata.get("cci-lab-synthetic-marker"),
+            simulated_action=parser.metadata.get("cci-lab-simulated-action"),
+            encryption_scheme=parser.metadata.get("cci-lab-encryption-scheme"),
+            crypto_key_id=parser.metadata.get("cci-lab-key-id"),
+            encrypted_sample=parser.metadata.get("cci-lab-encrypted-sample"),
         )
         provenance = DocumentProvenance(
             content_id=f"sha256:{digest}",

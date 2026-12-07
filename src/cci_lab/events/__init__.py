@@ -1,1 +1,1 @@
-"""Structured security-event models and logging boundary."""
+"""Bounded client boundary for the isolated synthetic security-event recorder."""
