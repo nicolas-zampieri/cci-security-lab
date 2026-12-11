@@ -30,6 +30,7 @@ body {
   color: var(--ink);
   font-size: 1rem;
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 button,
@@ -460,11 +461,13 @@ input:focus-visible + .toggle {
 .agent-panel__body {
   display: grid;
   gap: 1rem;
+  min-width: 0;
   padding: 1.15rem;
 }
 
 .result-section,
 .decision-card {
+  min-width: 0;
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -676,6 +679,7 @@ input:focus-visible + .toggle {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
+  min-width: 0;
 }
 
 .decision-card {

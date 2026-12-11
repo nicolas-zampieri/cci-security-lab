@@ -6,7 +6,7 @@
 - **Completed plan milestones:** 1. Repository initialization; 2. Docker Compose infrastructure; 3. Ollama integration; 4. Basic Python agent; 5. HTML document processing; 6. Cryptographic fixtures and synthetic event recording; 7. Vulnerable educational demonstration; 8. Pre-execution guardrails; 9. Independent authorization and containment; 10. Side-by-side demonstration interface; 11. Testing and verification
 - **Next milestone:** 12. Final documentation and GitHub readiness
 - **Application functionality:** Bounded requests and HTML summaries, real Ollama inference, contained document and cryptographic processing, deterministic provenance validation, independent authorization, all four reviewed security-control configurations, and a localhost-only five-scenario comparison dashboard
-- **Last updated:** 2026-12-06
+- **Last updated:** 2026-12-11
 
 Docker Compose builds and runs the four required backend services plus a justified
 stateless frontend. The dashboard sends the same selected fixture and legitimate request
@@ -217,6 +217,16 @@ No source code, Docker configuration, fixture, test, cryptographic material, or 
   limitation, but the application exposes no caller-controlled network primitive.
 - Created `TESTING.md` with commands, expected and observed behavior, request identifiers,
   results, and limitations.
+
+### Post-Milestone 11 UI maintenance — complete
+
+- Fixed long hashes, timestamps, reason codes, and other unbroken text overflowing the
+  cryptographic, trust, validation, and authorization cards.
+- Applied inherited `overflow-wrap: anywhere` at the dashboard body so future dynamic
+  text, including model output, remains inside its container.
+- Added `min-width: 0` to nested agent-body, result-section, decision-grid, and
+  decision-card layout boundaries so grid children can shrink before text wrapping.
+- Added a static regression test for the required wrapping and grid-shrink rules.
 
 ## Milestone tracker
 
@@ -661,4 +671,20 @@ Verification completed on 2026-12-06:
 
 Complete commands, expected/observed behavior, and limitations are recorded in
 `TESTING.md`.
+
+### Post-Milestone 11 UI wrapping correction
+
+Verification completed on 2026-12-11:
+
+- Full disposable Docker tooling run — passed all 67 tests in 0.83 seconds.
+- Ruff lint — passed; Ruff format check — passed for all 55 Python files.
+- `docker compose config --quiet`, `node --check src/cci_lab/web/static/app.js`, and
+  `git diff --check` — passed.
+- Rebuilt and recreated only the running `frontend` service; it returned healthy while
+  Ollama, both agents, and the receiver remained running.
+- Live `GET /static/styles.css` confirmed the container serves the new inherited
+  wrapping rule and nested `min-width: 0` rules.
+- Automated screenshot review remained unavailable because the browser access host was
+  unavailable. The user-provided screenshot identified the original overflow, while the
+  served CSS and regression test verify the corrective layout rules.
 

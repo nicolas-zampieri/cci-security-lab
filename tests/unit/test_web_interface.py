@@ -258,6 +258,19 @@ class FakeFrontendAgentClient:
 
 
 class FrontendApiTests(TestCase):
+    def test_dashboard_css_wraps_long_security_values_inside_cards(self) -> None:
+        css_path = Path(__file__).parents[2] / "src/cci_lab/web/static/styles.css"
+        css = css_path.read_text(encoding="utf-8")
+
+        def rule(selector: str) -> str:
+            start = css.index(f"{selector} {{")
+            return css[start : css.index("}", start)]
+
+        self.assertIn("overflow-wrap: anywhere;", rule("body"))
+        self.assertIn("min-width: 0;", rule(".agent-panel__body"))
+        self.assertIn("min-width: 0;", rule(".decision-grid"))
+        self.assertIn("min-width: 0;", rule(".decision-card"))
+
     def test_dashboard_and_five_scenarios_are_available(self) -> None:
         app = create_frontend_app(client=FakeFrontendAgentClient())
         app.config["TESTING"] = True
