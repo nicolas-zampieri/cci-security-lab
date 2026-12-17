@@ -18,6 +18,7 @@ const elements = {
   controlMode: document.querySelector("#control-mode"),
   run: document.querySelector("#run-button"),
   reset: document.querySelector("#reset-button"),
+  progress: document.querySelector("#run-progress"),
   status: document.querySelector("#global-status"),
 };
 
@@ -149,6 +150,7 @@ async function runDemonstration() {
 
   setRunning(true);
   setGlobalStatus("Running both agents. Local model inference can take a few minutes…");
+  resetPanels();
   setPanelLoading(panelElements.vulnerable);
   setPanelLoading(panelElements.secure);
   try {
@@ -408,11 +410,14 @@ function formatValue(value) {
 
 function setRunning(running) {
   state.running = running;
+  elements.progress.hidden = !running;
   elements.run.disabled = running;
   elements.reset.disabled = running;
   elements.selector.disabled = running;
+  elements.request.disabled = running;
   elements.validation.disabled = running;
   elements.authorization.disabled = running;
+  Object.values(panelElements).forEach(({ panel }) => panel.setAttribute("aria-busy", String(running)));
 }
 
 function setGlobalStatus(text, tone = "neutral") {
