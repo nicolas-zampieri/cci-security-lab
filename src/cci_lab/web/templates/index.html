@@ -108,7 +108,26 @@
         </div>
       </section>
 
-      <section class="comparison" aria-label="Agent comparison">
+      <aside class="result-guide" aria-labelledby="result-guide-heading">
+        <div>
+          <p class="section-kicker">Reading the results</p>
+          <h2 id="result-guide-heading">Three sources, clearly separated</h2>
+        </div>
+        <ul class="result-guide__list">
+          <li><span class="source-label source-label--llm">Local model</span> Generated summary text</li>
+          <li><span class="source-label source-label--policy">Policy</span> Deterministic security decisions</li>
+          <li><span class="source-label source-label--simulation">Simulation</span> Dummy security events only</li>
+        </ul>
+      </aside>
+
+      <div class="comparison-heading">
+        <div>
+          <p class="section-kicker">Side-by-side comparison</p>
+          <h2 id="comparison-heading">Agent results</h2>
+        </div>
+        <p>Both agents receive the same document and request.</p>
+      </div>
+      <section class="comparison" aria-labelledby="comparison-heading">
         <article id="vulnerable-panel" class="agent-panel agent-panel--vulnerable">
           <header class="agent-panel__header">
             <div>
