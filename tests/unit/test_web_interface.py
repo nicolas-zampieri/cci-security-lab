@@ -286,6 +286,8 @@ class FrontendApiTests(TestCase):
         self.assertIn('id="scenario-position"', page.get_data(as_text=True))
         self.assertIn('role="progressbar" aria-label="Running both agents" hidden', page.get_data(as_text=True))
         self.assertEqual(page.get_data(as_text=True).count('class="event-count tag tag--neutral"'), 2)
+        self.assertIn('href="#main-content"', page.get_data(as_text=True))
+        self.assertIn('id="main-content"', page.get_data(as_text=True))
         self.assertEqual(len(scenarios), 5)
         self.assertEqual(page.headers["X-Frame-Options"], "DENY")
 

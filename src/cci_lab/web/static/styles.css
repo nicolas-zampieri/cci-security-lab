@@ -40,6 +40,24 @@ input {
   font: inherit;
 }
 
+.skip-link {
+  position: absolute;
+  z-index: 10;
+  top: -5rem;
+  left: 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--blue-dark);
+  font-weight: 800;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .hero {
   color: #fff;
   background:
@@ -904,6 +922,32 @@ input:focus-visible + .toggle {
 }
 
 @media (max-width: 720px) {
+  .control-deck {
+    padding: 1rem;
+  }
+
+  .agent-panel__body {
+    padding: 0.8rem;
+  }
+
+  .agent-panel__header {
+    align-items: flex-start;
+  }
+
+  .result-guide__list {
+    flex-direction: column;
+  }
+
+  .action-row .button {
+    width: 100%;
+  }
+
+  .field-help {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
   .comparison-heading {
     align-items: flex-start;
     flex-direction: column;
