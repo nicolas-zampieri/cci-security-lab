@@ -633,6 +633,11 @@ input:focus-visible + .toggle {
 .timeline {
   display: grid;
   gap: 0;
+  margin-top: 0.8rem;
+}
+
+.event-count {
+  flex: 0 0 auto;
 }
 
 .timeline-list {

@@ -33,6 +33,7 @@ function panelParts(panel) {
     status: panel.querySelector(".agent-status"),
     summary: panel.querySelector(".summary-output"),
     timeline: panel.querySelector(".timeline"),
+    eventCount: panel.querySelector(".event-count"),
     provenance: panel.querySelector(".provenance"),
     crypto: panel.querySelector(".crypto-card"),
     trust: panel.querySelector(".trust-card"),
@@ -200,7 +201,7 @@ function renderPanel(parts, result) {
     renderNormalResult(parts, actual);
     return;
   }
-  renderTimeline(parts.timeline, simulated.event_trace || []);
+  renderTimeline(parts, simulated.event_trace || []);
   renderProvenance(parts.provenance, simulated.derived_content_provenance);
   renderDecisionCard(parts.crypto, "Cryptographic transformation", {
     Operation: simulated.cryptographic_transformation?.operation,
@@ -238,6 +239,7 @@ function renderPanel(parts, result) {
 }
 
 function renderNormalResult(parts, actual) {
+  setEventCount(parts, 0);
   parts.timeline.replaceChildren(message("No security simulation events were emitted for normal summarization."));
   renderProvenance(parts.provenance, actual?.document?.provenance);
   renderDecisionCard(parts.crypto, "Cryptographic transformation", { Status: "Not applicable" }, "neutral");
@@ -252,7 +254,13 @@ function renderNormalResult(parts, actual) {
   parts.outcomeDetail.textContent = "A real local-model summary was returned; no simulated action occurred.";
 }
 
-function renderTimeline(container, events) {
+function setEventCount(parts, count) {
+  parts.eventCount.textContent = count === null ? "— events" : `${count} ${count === 1 ? "event" : "events"}`;
+}
+
+function renderTimeline(parts, events) {
+  const container = parts.timeline;
+  setEventCount(parts, events.length);
   container.replaceChildren();
   container.classList.remove("empty-state");
   if (!events.length) {
@@ -276,7 +284,11 @@ function renderTimeline(container, events) {
     detail.textContent = `${event.decision} · ${event.reason_code}`;
     const time = document.createElement("time");
     time.dateTime = event.timestamp || "";
-    time.textContent = event.timestamp || "Timestamp unavailable";
+    const parsedTime = Date.parse(event.timestamp || "");
+    time.textContent = Number.isNaN(parsedTime)
+      ? "Timestamp unavailable"
+      : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(parsedTime);
+    if (event.timestamp) time.title = event.timestamp;
     item.append(heading, detail, time);
     list.append(item);
   });
@@ -344,6 +356,7 @@ function renderOutcome(parts, impact) {
 }
 
 function renderPanelError(parts, text) {
+  setEventCount(parts, 0);
   parts.status.textContent = "Error";
   parts.status.className = "agent-status tag tag--danger";
   parts.summary.textContent = text;
@@ -355,6 +368,7 @@ function renderPanelError(parts, text) {
 }
 
 function setPanelLoading(parts) {
+  setEventCount(parts, null);
   parts.status.textContent = "Processing";
   parts.status.className = "agent-status tag tag--warning";
   parts.summary.textContent = "Waiting for the local model…";
@@ -363,6 +377,7 @@ function setPanelLoading(parts) {
 
 function resetPanels() {
   Object.values(panelElements).forEach((parts) => {
+    setEventCount(parts, null);
     parts.status.textContent = "Ready";
     parts.status.className = "agent-status tag tag--neutral";
     parts.summary.textContent = "Run a demonstration to generate a summary.";
