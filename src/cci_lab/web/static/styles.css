@@ -246,6 +246,13 @@ input:focus-visible + .toggle {
   letter-spacing: 0.04em;
 }
 
+.scenario-position {
+  margin: 0.45rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .document-preview {
   grid-row: span 2;
   padding: 1rem 1.1rem;

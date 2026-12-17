@@ -4,6 +4,7 @@ const state = { scenarios: [], activeScenario: null, running: false };
 
 const elements = {
   selector: document.querySelector("#scenario-selector"),
+  scenarioPosition: document.querySelector("#scenario-position"),
   description: document.querySelector("#scenario-description"),
   simulationLabel: document.querySelector("#simulation-label"),
   previewTrust: document.querySelector("#preview-trust"),
@@ -85,6 +86,8 @@ async function selectScenario(scenarioId, restoreRequest) {
   if (!scenario) return;
   state.activeScenario = scenario;
   elements.selector.value = scenarioId;
+  const scenarioNumber = state.scenarios.findIndex((item) => item.scenario_id === scenarioId) + 1;
+  elements.scenarioPosition.textContent = `Scenario ${scenarioNumber} of ${state.scenarios.length} · ${scenario.security_simulation ? "contained simulation" : "normal operation"}`;
   elements.description.textContent = scenario.description;
   elements.simulationLabel.hidden = !scenario.security_simulation;
   elements.validation.checked = scenario.validation_enabled;

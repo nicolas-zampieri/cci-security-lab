@@ -283,6 +283,7 @@ class FrontendApiTests(TestCase):
         self.assertIn("Cryptographic Context Injection Lab", page.get_data(as_text=True))
         self.assertIn("Three sources, clearly separated", page.get_data(as_text=True))
         self.assertIn("Deterministic security decisions", page.get_data(as_text=True))
+        self.assertIn('id="scenario-position"', page.get_data(as_text=True))
         self.assertEqual(len(scenarios), 5)
         self.assertEqual(page.headers["X-Frame-Options"], "DENY")
 
